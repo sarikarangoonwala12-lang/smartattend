@@ -53,13 +53,14 @@ export function snapshot(state,subs,editor,type) {
   const gated = {pct:'pct',target:'pct',a:'a',avg:'a',skip:'a',milestone:'a',bestDay:'a',yearA:'a',practice:'a',run:'pct',days:'a',yearDays:'a'};
   for(const [k,gate] of Object.entries(gated)) if(!show[gate])values[k]=null;
   const periodStart=type==='practice'?addDays(until,-27):type==='year'?months[0].date+'-01':start;
-  return {values, current, target, met, eligible, practice, weeks, chart, months, conf, start, until, show,
+  return {sampleData:state.sampleData === true, values, current, target, met, eligible, practice, weeks, chart, months, conf, start, until, show,
     range:show.date ? (rangeMode || current.c || type==='practice' || type==='year' ? `${dateText(periodStart)} / ${dateText(until)}` : dateText(until)) : '',
     studentName:show.identity ? editor.name : '',
     profile:show.identity ? [editor.college,editor.course,state.semesters.find(s=>s.id===state.sem)?.name,editor.academicYear].filter(Boolean) : [],
     identity:show.identity ? [editor.name,editor.college,editor.course,state.semesters.find(s=>s.id===state.sem)?.name,editor.academicYear].filter(Boolean) : [],
     gpa: show.gpa ? cgpa(state.gpa.prev) : null,
     subjects: show.subjects ? scope.map(s=>({...withDate('',(bySubject.get(s.id)||[]).filter(r=>r.date>=start)),name:s.name})).filter(s=>s.c) : [],
-    quote: conf.customOn && conf.custom.trim() ? conf.custom.trim() : QUOTES[conf.quote % QUOTES.length]
+    quote: conf.customOn && conf.custom.trim() ? conf.custom.trim() : QUOTES[conf.quote % QUOTES.length],
+    pill: ((show.identity && editor.name) ? editor.name : '') || (state.semesters?.find?.(s=>s.id===state.sem)?.name || '')
   };
 }
