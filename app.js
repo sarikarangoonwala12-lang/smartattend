@@ -350,6 +350,377 @@ export function mount(root, storage, opts = {}) {
       <div class="sa-section"><div class="sa-h"><h3>Simulate</h3><span class="small muted">Next lectures</span></div><div class="sa-two"><div class="sa-field"><label for="sim-p">Present</label><input id="sim-p" class="sa-input" inputmode="numeric" type="number" min="0" data-in="calc.p" value="${esc(c.p)}"></div><div class="sa-field"><label for="sim-q">Absent</label><input id="sim-q" class="sa-input" inputmode="numeric" type="number" min="0" data-in="calc.q" value="${esc(c.q)}"></div></div><p id="sim-note" style="margin-top:var(--s3)">You would be at <b class="num" style="font-size:20px">${n1(sim)}%</b> ${sim !== null && sim >= state.target - 1e-9 ? '<span class="sa-chip ok">At or above target</span>' : '<span class="sa-chip bad">Below target</span>'}</p></div>
       <div class="sa-section"><div class="sa-h"><h3>Can you still reach ${state.target}% by semester end?</h3></div>
         <div class="sa-field"><label for="remain">Lectures left${auto > 0 ? ` (${auto} on your timetable)` : ''}</label><input id="remain" class="sa-input" type="number" min="0" inputmode="numeric" data-in="calc.remain" placeholder="${auto > 0 ? auto : 'Type how many lectures are left'}" value="${esc(c.remain)}"></div>
+import { openJourney } from './share/editor.js';
+import * as L from './logic.js';
+import { qrcode } from './qr.js';
+import { normCode, readPhoto, classCodeFor } from './ocr.js';
+import { SITE_URL } from './config.js';
+
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ICON = {
+  today: '<path d="M4 5h16v14H4zM4 9h16M8 3v4M16 3v4M8 14l2.5 2.5L16 12"/>', calendar: '<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h2M12 14h2M16 14h.01M8 17h2"/>',
+  book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
+  calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M16 12h.01M8 16h2M12 16h2M16 16h.01"/>', gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>', moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  note: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6M9 12.5l2 2 4-4"/>', plus: '<path d="M12 5v14M5 12h14"/>', chevL: '<path d="M15 5l-7 7 7 7"/>', chevR: '<path d="M9 5l7 7-7 7"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  image: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', share: '<path d="M12 15V4M8 8l4-4 4 4M6 12v7h12v-7"/>',
+  qr: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2M18 14h2M14 18h2M18 18h2M14 20h.01"/>',
+  logo: '<path d="M4 13l5 5L20 6"/>',
+  trash: '<path d="M4 7h16"/><path d="M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/><path d="M6.6 7l.7 12.1A1.9 1.9 0 0 0 9.2 21h5.6a1.9 1.9 0 0 0 1.9-1.9L17.4 7"/><path d="M10.4 11v6M13.6 11v6"/>'
+};
+const ic = (n, w = 22) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+/* logo preview variant F: oxblood in light, peach in dark. Swap these two files to change the marks. */
+const MARK_SRC = { paper: 'icons/mark-oxblood.svg', night: 'icons/mark-dark.svg' };
+const mkImg = (src, sz, cls) => '<img class="sa-mark-img ' + cls + '" src="' + src + '" width="' + sz + '" height="' + sz + '" alt="" decoding="sync" style="width:' + sz + 'px;height:' + sz + 'px">';
+const mkMark = (sz, th) => mkImg(MARK_SRC[th] || MARK_SRC.paper, sz, 'sa-mark-on');
+const MARK_HDR = mkImg(MARK_SRC.paper, 32, 'sa-mark-light') + mkImg(MARK_SRC.night, 32, 'sa-mark-dark');
+const MARK_SPLASH = th => mkMark(72, th);
+const tick = '<span class="tick"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
+const cross = '<span class="cross"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span>';
+const n1 = L.fmtPct;
+const fmtInf = v => (v === Infinity ? 'Not reachable' : String(v));
+const t12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${L.pad(m)} ${h < 12 ? 'am' : 'pm'}`; };
+const dmy = d => !d ? '' : d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4);
+const longDate = d => `${DAYS[L.dow(d)]}, ${dmy(d)}`;
+const shortDate = d => dmy(d);
+
+// Shrink a picked or shared photo so it stays small enough to keep on the device.
+export function processPhoto(file, max = 1400) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.8)); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+    img.src = url;
+  });
+}
+const memPhotos = () => { const m = new Map(); return { get: async d => m.get(d) || null, put: async (d, u) => { m.set(d, u); }, del: async d => { m.delete(d); } }; };
+
+export function mount(root, storage, opts = {}) {
+  root.style.setProperty('--sa-wave-img', `url("data:image/svg+xml;base64,${btoa("<svg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'><path d='M-10 5 Q-5 0 0 5 T10 5 T20 5 T30 5' fill='none' stroke='black' stroke-width='4' stroke-linecap='butt'/></svg>")}")`);
+  const todayFn = opts.today ? () => opts.today : () => L.ymd(new Date());
+  function readRealState() { try { const raw = storage.load(); return raw ? L.migrate(JSON.parse(raw)) : L.newUserState(); } catch (e) { return L.newUserState(); } }
+  const sampleModeKey = `${SAMPLE_KEY}.active`;
+  function readSampleState() { try { const raw = JSON.parse(localStorage.getItem(SAMPLE_KEY) || 'null'); return raw?.sampleData === true ? L.migrate(raw) : null; } catch (e) { return null; } }
+  let state = readRealState(), sampleMode = false;
+  try { const sample = localStorage.getItem(sampleModeKey) === '1' && readSampleState(); if (sample) { state = sample; sampleMode = true; } } catch (e) { /* real records remain available */ }
+  const switchSample = (on, clear = false) => {
+    try {
+      if (on) {
+        let sample = readSampleState();
+        if (!sample) { sample = makeSample(todayFn(), state.theme); localStorage.setItem(SAMPLE_KEY, JSON.stringify(sample)); }
+        localStorage.setItem(sampleModeKey, '1'); state = sample;
+      } else { localStorage.removeItem(sampleModeKey); if (clear) localStorage.removeItem(SAMPLE_KEY); state = readRealState(); }
+    } catch (e) { toast('Could not switch data in this browser'); return; }
+    sampleMode = on;
+    Object.keys(pcache).forEach(key => delete pcache[key]);
+    ui.sheet = null; ui.subj = null; ui.confirm = null; ui.fab = false; ui.more = null; ui.marksSubj = 'all'; ui.calc.subj = 'all';
+    ui.backupText = false; toast(on ? 'Showing sample data' : clear ? 'Sample data cleared' : 'Showing your real data'); render();
+  };
+  const ui = { tab: opts.tab || 'today', day: todayFn(), calMonth: todayFn().slice(0, 7), calSel: todayFn(), calView: 'grid', calFilter: 'all', ttDay: L.dow(todayFn()), tools: 'attendance', gpaMode: 1, subj: null, sheet: null, fab: false, more: null, confirm: null, calc: { subj: 'all', manual: false, a: 30, c: 40, p: 3, q: 1, remain: '' }, marksSubj: 'all', toast: '', backupText: false, sec: { grades: false, rule: false, backup: false, data: false }, splash: !opts.noSplash };
+  const realPhotos = opts.photos || memPhotos();
+  const photos = Object.fromEntries(['get','put','del'].map(key => [key,(...args)=>sampleMode ? Promise.resolve(null) : realPhotos[key](...args)]));
+  const pcache = {}; const loadPhoto = d => { if (d in pcache || sampleMode) return; pcache[d] = null; const activeState = state; photos.get(d).then(u => { if (u && state === activeState) { pcache[d] = u; render(); } }).catch(() => {}); };
+  const tomorrow = () => L.addDays(todayFn(), 1);
+  const entMark = (d, e) => { if (e.mark !== undefined) return e.mark; const l = L.lecturesOn(state, d).find(x => x.subjectId === e.subjectId && x.start === e.start && x.end === e.end); return l && (l.status === 'present' || l.status === 'absent') ? l.status : null; };
+  const dayEntries = d => { const x = state.days[d]; return x && x.slots ? x.slots.map(e => ({ ...e })) : []; };
+  let deferred = null;
+  const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; render(); });
+  window.addEventListener('appinstalled', () => { deferred = null; toast('Installed. Open it from your home screen.'); render(); });
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const siteLink = () => (state.siteUrl || SITE_URL || (!opts.hosted && /^https?:/.test(location.protocol) && !/localhost|127\.0\.0\.1/.test(location.hostname) ? location.href.split(/[?#]/)[0].replace(/index\.html$/, '') : '')).trim();
+  const qrSvg = text => { try { const q = qrcode(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(); let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`; return `<svg class="sa-qr" viewBox="0 0 ${n + 8} ${n + 8}" role="img" aria-label="QR code that opens SmartAttend" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#2B1D14"/></svg>`; } catch (e) { return ''; } };
+  const installCard = () => {
+    const link = siteLink(); const done = standalone();
+    const how = isIOS ? 'On iPhone, open the link in Safari, tap Share, then Add to Home Screen.' : 'On Android, open the link in Chrome, tap the three dots, then Install app (or Add to Home screen).';
+    return `<section class="sa-card sa-install" id="install"><div class="micro">Install</div><h2 style="font-size:24px;margin:var(--s1) 0 var(--s2)">${done ? 'Installed' : 'Put it on your phone'}</h2>
+      <p class="muted">${done ? 'SmartAttend is installed on this phone. Share the QR below with classmates.' : 'Scan, open, tap Install. It then works offline like any app.'}</p>
+      <div class="sa-qr-wrap">${link ? qrSvg(link) : '<div class="sa-qr-empty">Open the live site to see the QR code.</div>'}</div>
+      ${link ? `<div class="sa-linkrow" data-hold="copyLink" aria-label="Press and hold to copy link"><span class="sa-linkval">${esc(link).replace(/([/.-])(?=\w)/g, '$1<wbr>')}</span></div>` : ''}
+      ${link || !done ? `<div class="sa-actrow">${link ? `<button type="button" class="sa-btn" data-act="qrDownload">${ic('qr', 18)}Save QR image</button>` : ''}${done ? '' : `<button type="button" class="sa-btn primary" data-act="install">${ic('download', 18)}Install app</button>`}</div>` : ''}
+      ${done || deferred ? '' : `<p class="small muted" id="install-how">${how}</p>`}</section>`;
+  };
+  const prevPill = {};
+  let lastTab = null; let lastSig = null;
+  // Update the page in place: only the parts that changed are touched, so nothing flashes or replays its entrance animation on a tap.
+  function morphKids(from, to) {
+    const a = Array.from(from.childNodes), b = Array.from(to.childNodes);
+    for (let i = 0; i < b.length; i++) { if (i >= a.length) from.appendChild(b[i].cloneNode(true)); else morphNode(a[i], b[i]); }
+    for (let i = a.length - 1; i >= b.length; i--) a[i].remove();
+  }
+  function morphNode(f, t) {
+    if (f.nodeType !== t.nodeType || f.nodeName !== t.nodeName) { f.replaceWith(t.cloneNode(true)); return; }
+    if (f.nodeType !== 1) { if (f.nodeValue !== t.nodeValue) f.nodeValue = t.nodeValue; return; }
+    const keep = f.nodeName === 'DIALOG' ? new Set(['open', 'style']) : f.classList.contains('pill') ? new Set(['style']) : null;
+    for (const at of Array.from(f.attributes)) if (!t.hasAttribute(at.name) && !(keep && keep.has(at.name))) f.removeAttribute(at.name);
+    for (const at of Array.from(t.attributes)) if (!(keep && keep.has(at.name)) && f.getAttribute(at.name) !== at.value) f.setAttribute(at.name, at.value);
+    const n = f.nodeName;
+    if (n === 'INPUT') { if (f.type === 'checkbox' || f.type === 'radio') f.checked = t.checked; else if (f.type !== 'file' && f.value !== t.getAttribute('value') && document.activeElement !== f) f.value = t.getAttribute('value') || ''; return; }
+    if (n === 'TEXTAREA') { if (document.activeElement !== f && f.value !== t.value) f.value = t.value; return; }
+    if (n === 'SELECT') { morphKids(f, t); const o = t.options[t.selectedIndex]; if (o) f.value = o.value; return; }
+    morphKids(f, t);
+  }
+
+  const save = () => { try { if (sampleMode) localStorage.setItem(SAMPLE_KEY, JSON.stringify(state)); else storage.save(JSON.stringify(state)); } catch (e) { toast('Could not save in this browser'); } };
+  const hideToast = () => { clearTimeout(toast.t); const d = root.querySelector('.sa-toast'); if (!d || d.classList.contains('is-out')) { ui.toast = ''; return; } d.classList.add('is-out'); clearTimeout(toast.o); toast.o = setTimeout(() => { ui.toast = ''; paintToast(); }, 200); };
+  const toast = msg => { clearTimeout(toast.t); clearTimeout(toast.o); const live = root.querySelector('.sa-toast'); if (msg === ui.toast && live && !live.classList.contains('is-out')) { toast.t = setTimeout(hideToast, 2600); return; } ui.toast = msg; paintToast(); toast.t = setTimeout(hideToast, 2600); };
+  const paintToast = () => { const old = root.querySelector('.sa-toast'); const host = root.querySelector('.sa'); if (!ui.toast || !host) { if (old) old.remove(); return; } if (old && old.dataset.msg === ui.toast && !old.classList.contains('is-out')) return; if (old) old.remove(); const d = document.createElement('div'); d.className = 'sa-toast'; d.setAttribute('role', 'status'); d.dataset.msg = ui.toast; d.textContent = ui.toast; host.appendChild(d); };
+  const subjects = () => state.subjects.filter(s => s.sem === state.sem);
+  // Subjects feed the Plan tab: one plan row per subject name, matched loosely so a rename does not duplicate.
+  const normName = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const gpaRowFor = name => (state.gpa.courses || []).find(c => normName(c.name) === normName(name));
+  const planRowFor = name => ({ id: L.uid(), name, credits: '', maxInternal: '', maxExternal: '', expInternal: 0, expExternal: 0 });
+  const seedPlanFromSubjects = () => { if (!state.gpa || state.gpa.seedSubjects) return false; state.gpa.seedSubjects = 1; subjects().forEach(s => { const n = String((s && s.name) || '').trim(); if (!n || gpaRowFor(n)) return; state.gpa.courses.push(planRowFor(n)); }); return true; };
+  function filterName(s) {
+    const name = s.name || '';
+    const tag = (name.match(/\(\s*sec[^)]*\)/i) || [''])[0];
+    const base = name.replace(/\(\s*sec[^)]*\)/ig, '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const defaults = { 'it business communication - ii': 'ITBC-II', 'fundamentals of embedded systems and iot': 'ES & IoT', 'web development using javascript': 'JavaScript', 'rdbms and nosql databases': 'Rdbms', 'rdbms + nosql': 'Rdbms' };
+    const short = s.shortName === undefined ? (defaults[base] || '') : s.shortName.trim();
+    return short ? short + (tag && !short.toLowerCase().includes(tag.toLowerCase()) ? ' ' + tag : '') : name;
+  }
+
+  // Short labels for the Plan a day picker: the filter-chip names plus Practical-N and VAC-N.
+  function pickName(s) { const n = (s.name || '').trim(); let m = n.match(/^practical\s*-?\s*(\d+)$/i); if (m && s.shortName === undefined) return 'Practical-' + m[1]; m = n.match(/^value added course\s*-?\s*(\d+)$/i); if (m && s.shortName === undefined) return 'VAC-' + m[1]; return filterName(s); }
+
+  const subj = id => state.subjects.find(s => s.id === id);
+  const subjName = id => (subj(id) || { name: 'Deleted subject' }).name;
+  const statsOf = s => L.tally(L.subjectRecords(state, s.id));
+  const overall = () => L.tally(L.allRecords(state, subjects()));
+  const T = () => state.target / 100;
+  const ruleOf = s => (s && s.rule) || state.rule;
+  const semName = () => (state.semesters.find(s => s.id === state.sem) || {}).name || 'Semester';
+
+  /* ---------- small view pieces ---------- */
+  const wave = (p, cls = '', target) => `<div class="sa-wave ${cls} ${p === null ? '' : p >= state.target ? 'ok' : 'low'}${p !== null && p >= 100 ? ' full' : ''}" style="--p:${p === null ? 0 : Math.min(100, p).toFixed(1)};--t:${state.target}" role="img" aria-label="${p === null ? 'No classes yet' : n1(p) + ' percent attendance, target ' + state.target + ' percent'}"><i></i><b></b>${target ? '<em></em>' : ''}</div>`;
+  const standing = (a, c) => {
+    if (c === 0) return { chip: '<span class="sa-chip dash">No classes yet</span>', text: 'Mark a lecture to start.' };
+    const p = a / c * 100;
+    if (p >= state.target - 1e-9) { const k = L.safeToSkip(a, c, T()); return k > 0 ? { chip: `<span class="sa-chip ok">Safe to skip ${k}</span>`, text: `You can miss ${k} more and stay at ${state.target}%.` } : { chip: '<span class="sa-chip warn">Can\'t skip any</span>', text: `Right on the line. Miss one and you drop under ${state.target}%.` }; }
+    const m = L.mustAttend(a, c, T()); return { chip: `<span class="sa-chip bad">Attend next ${fmtInf(m)}</span>`, text: `Attend the next ${fmtInf(m)} in a row to reach ${state.target}%.` };
+  };
+  const statusChip = st => ({ present: '<span class="sa-chip pres">Present</span>', absent: '<span class="sa-chip bad">Absent</span>', cancelled: '<span class="sa-chip">Cancelled</span>', holiday: '<span class="sa-chip">Holiday</span>' }[st] || '<span class="sa-chip dash">Not marked</span>');
+  const seg = (name, items, cur, key = 'pressed', cls = '') => `<div class="sa-seg ${cls}" data-pill="${name}" role="group">${items.map(([v, l]) => `<button type="button" data-act="${name}" data-v="${v}" ${key === 'pressed' ? `aria-pressed="${cur == v}"` : `aria-current="${cur == v}"`}>${l}</button>`).join('')}<span class="pill"></span></div>`;
+  const field = (label, html) => `<div class="sa-field"><label>${label}</label>${html}</div>`;
+  const input = (name, val, extra = '') => `<input class="sa-input" name="${name}" value="${esc(val ?? '')}" ${extra}>`;
+  const subjectOptions = (sel, allLabel) => `${allLabel ? `<option value="all" ${sel === 'all' ? 'selected' : ''}>${allLabel}</option>` : ''}${subjects().map(s => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}`;
+  const empty = (title, body, btn) => `<div class="sa-empty"><h2>${title}</h2><p class="muted">${body}</p>${btn || ''}</div>`;
+  const timeBlock = l => `<div class="sa-time num">${t12(l.start)}<small>${l.end ? 'to ' + t12(l.end) : ''}</small></div>`;
+
+  function lecRow(l) {
+    const s = subj(l.subjectId); const open = ui.more === l.key;
+    return `<div class="sa-row" data-key="${esc(l.key)}">
+      <div class="sa-row-top"><div class="sa-row-title">${esc(s ? s.name : '')}<div class="sa-row-sub">${s && s.code ? esc(s.code) + ' \u00b7 ' : ''}${l.room ? esc(l.room) + ' \u00b7 ' : ''}${l.extra ? 'Extra lecture' : (state.days[l.date] && state.days[l.date].slots && String(l.slotId).startsWith('d') ? 'Day plan' : 'Scheduled')}</div></div>${timeBlock(l)}</div>
+      <div class="sa-pa"><button type="button" class="sa-btn ${l.status === 'present' ? 'on-present' : ''}" data-act="mark" data-s="present" data-k="${esc(l.key)}" aria-pressed="${l.status === 'present'}">${tick}Present</button>
+        <button type="button" class="sa-btn ${l.status === 'absent' ? 'on-absent' : ''}" data-act="mark" data-s="absent" data-k="${esc(l.key)}" aria-pressed="${l.status === 'absent'}">${cross}Absent</button></div>
+      <div class="sa-state-note">${statusChip(l.status)}<button type="button" class="sa-link" data-act="more" data-k="${esc(l.key)}" aria-expanded="${open}">${open ? 'Fewer options' : 'Cancelled, holiday or clear'}</button></div>
+      ${open ? `<div class="sa-more"><button type="button" class="sa-btn sm" data-act="mark" data-s="cancelled" data-k="${esc(l.key)}">Cancelled</button><button type="button" class="sa-btn sm" data-act="mark" data-s="holiday" data-k="${esc(l.key)}">Holiday</button><button type="button" class="sa-btn sm ghost" data-act="mark" data-s="clear" data-k="${esc(l.key)}">Clear mark</button></div>` : ''}
+    </div>`;
+  }
+  function subjectRow(s) {
+    const t = statsOf(s); const p = L.pct(t.attended, t.conducted); const st = standing(t.attended, t.conducted);
+    return `<div class="sa-row" style="view-transition-name:subj-${s.id}"><button type="button" class="sa-tap" data-act="openSubj" data-id="${s.id}">
+      <div class="sa-row-top subj"><div class="sa-row-title">${esc(s.name)}<div class="sa-row-sub">${esc(s.code || '')}${s.code ? ' \u00b7 ' : ''}${s.credits} credits${s.faculty ? ' \u00b7 ' + esc(s.faculty) : ''}</div></div><div class="sa-time num">${n1(p)}<span class="sa-pc">%</span><small>${t.attended} of ${t.conducted}</small></div><span class="sa-cue">${ic('chevR', 20)}</span></div>
+      ${wave(p, 'sm', true)}<div>${st.chip}</div></button></div>`;
+  }
+  const recControls = k => ['present', 'absent', 'cancelled', 'holiday'].map(x => `<button class="sa-btn sm" data-act="mark" data-s="${x}" data-k="${esc(k)}" aria-pressed="${state.records[k] && state.records[k].status === x}" ${state.records[k] && state.records[k].status === x ? 'style="background:var(--accent);color:var(--on-accent);border-color:transparent"' : ''}>${x[0].toUpperCase() + x.slice(1)}</button>`).join('') + `<button class="sa-btn sm ghost" data-act="mark" data-s="clear" data-k="${esc(k)}">Clear</button>`;
+
+  /* ---------- subject reminders ---------- */
+  const subjectRisk = () => subjects().map(s => { const t = statsOf(s); return { s, t, p: L.pct(t.attended, t.conducted) }; }).filter(x => x.p !== null);
+  const atRisk = () => subjectRisk().filter(x => x.p < state.target - 1e-9).sort((a, b) => a.p - b.p);
+  /* ---------- reminders as a notification ---------- */
+  const NOTIF_KEY = 'smartattend.notify';
+  const notifOn = () => { try { return localStorage.getItem(NOTIF_KEY) === 'on' && 'Notification' in window && Notification.permission === 'granted'; } catch (e) { return false; } };
+  async function askNotify() {
+    if (!('Notification' in window)) { toast('This browser cannot show notifications'); return; }
+    let p = 'denied';
+    try { p = await Notification.requestPermission(); } catch (e) {}
+    if (p === 'granted') { localStorage.setItem(NOTIF_KEY, 'on'); toast('Reminders on'); registerChecks(); checkReminders(); }
+    else { localStorage.setItem(NOTIF_KEY, 'off'); toast('Reminders off. You can turn them on here any time.'); }
+    render();
+  }
+  async function registerChecks() {
+    try { const reg = await navigator.serviceWorker.ready; if (reg && 'periodicSync' in reg) { let st = { state: 'granted' }; try { st = await navigator.permissions.query({ name: 'periodic-background-sync' }); } catch (e) {} if (st.state === 'granted') await reg.periodicSync.register('attendance-check', { minInterval: 12 * 60 * 60 * 1000 }); } } catch (e) {}
+  }
+  const dayNum = (d) => { const q = String(d).split('-').map(Number); return Math.floor(Date.UTC(q[0], q[1] - 1, q[2]) / 86400000); };
+  const RISK_OFFSETS = [0, 2, 6];
+  async function riskStore() { try { const c = await caches.open('sa-notify'); const r = await c.match('risk'); return r ? await r.json() : {}; } catch (e) { return {}; } }
+  async function saveRisk(st) { try { const c = await caches.open('sa-notify'); await c.put('risk', new Response(JSON.stringify(st), { headers: { 'content-type': 'application/json' } })); } catch (e) {} }
+  async function planReminders() {
+    const day = todayFn();
+    const risk = await riskStore();
+    const live = new Set(); const due = [];
+    for (const x of atRisk()) {
+      const id = x.s.id; live.add(id);
+      const pct = Math.round(x.p * 10) / 10;
+      let r = risk[id];
+      if (!r || r.pct !== pct) { r = { start: day, pct, sent: [] }; risk[id] = r; }
+      const off = dayNum(day) - dayNum(r.start);
+      if (RISK_OFFSETS.indexOf(off) >= 0 && r.sent.indexOf(off) < 0) {
+        const m = L.mustAttend(x.t.attended, x.t.conducted, T());
+        due.push({ id, title: x.s.shortName || x.s.name, off, pct, body: 'Attendance is ' + n1(x.p) + '%. ' + (m <= 1 ? 'Attend the next class' : 'Attend the next ' + fmtInf(m) + ' classes in a row') + ' to get back to ' + state.target + '%.' });
+      }
+    }
+    Object.keys(risk).forEach(id => { if (!live.has(id)) delete risk[id]; });
+    await saveRisk(risk);
+    try { const c = await caches.open('sa-notify'); await c.put('pending', new Response(JSON.stringify({ day, items: due }), { headers: { 'content-type': 'application/json' } })); } catch (e) {}
+    return { day, due, risk };
+  }
+  async function checkReminders() {
+    if (sampleMode) return;
+    const r = await planReminders();
+    const due = r.due, risk = r.risk;
+    if (!notifOn() || !due.length) return;
+    if (!document.hidden) return; // never while he is looking at the app
+    if (new Date().getHours() < 10) return; // 10am, his call
+    for (const it of due.slice(0, 2)) {
+      risk[it.id].sent.push(it.off);
+      try { const reg = await navigator.serviceWorker.ready; await reg.showNotification(it.title, { body: it.body, tag: 'sa-' + it.id, data: { url: './?subject=' + it.id, subject: it.id } }); }
+      catch (e) { try { new Notification(it.title, { body: it.body }); } catch (e2) {} }
+    }
+    await saveRisk(risk);
+  }
+  /* ---------- views ---------- */
+  function vToday() {
+    const t = overall(); const p = L.pct(t.attended, t.conducted);
+    const subs = subjects(); const day = ui.day; const isToday = day === todayFn();
+    const lecs = L.lecturesOn(state, day).filter(l => subs.some(s => s.id === l.subjectId));
+    if (!subs.length) return `<div class="sa-view">${empty('Start with your subjects', (state.useWeekly ? 'Add subjects, then your weekly timetable. Data stays on this device.' : 'Add subjects, then mark attendance. Data stays on this device.'), `<div class="sa-wrapchips"><button class="sa-btn primary sm" data-act="sheet" data-t="subject">Add a subject</button><label class="sa-btn sm">${ic('image', 18)}Timetable photo<input class="sa-file" type="file" accept="image/*" data-in="timetablePhoto"></label></div>`)}</div>`;
+    let upNext = '';
+    if (!lecs.length) { for (let i = 1; i < 8; i++) { const d = L.addDays(day, i); const x = L.lecturesOn(state, d).filter(l => subs.some(s => s.id === l.subjectId)); if (x.length) { upNext = `<div class="sa-section"><div class="sa-h"><h2>Up next</h2><span class="small muted">${shortDate(d)}</span></div><div class="sa-rows">${x.map(l => `<div class="sa-row"><div class="sa-row-top"><div class="sa-row-title">${esc(subjName(l.subjectId))}<div class="sa-row-sub">${l.room ? esc(l.room) : 'Scheduled'}</div></div>${timeBlock(l)}</div></div>`).join('')}</div></div>`; break; } } }
+    const verdict = (() => { if (t.conducted === 0) return '<span>No data yet</span>'; if (p >= state.target - 1e-9) return `<span>Safe to skip</span><b>${L.safeToSkip(t.attended, t.conducted, T())}</b>`; return `<span>Attend next</span><b>${fmtInf(L.mustAttend(t.attended, t.conducted, T()))}</b>`; })();
+    const left = `<section class="sa-card sa-hero ${p !== null && p >= state.target ? 'sa-gradborder' : ''}" aria-label="Overall attendance">
+      <div class="sa-hero-top"><div><div class="micro">Overall attendance</div><div class="sa-big num">${n1(p)}<small>%</small></div></div><div class="sa-verdict"><span class="micro">Target ${state.target}%</span>${verdict}</div></div>
+      ${wave(p, '', true)}
+      <div class="sa-facts"><div class="sa-fact"><span class="micro">Conducted</span><b>${t.conducted}</b></div><div class="sa-fact"><span class="micro">Attended</span><b>${t.attended}</b></div><div class="sa-fact"><span class="micro">Missed</span><b>${t.missed}</b></div></div></section>`;
+    const right = `<section class="sa-section"><div class="sa-h"><h2>${isToday ? 'Today' : longDate(day)}</h2><div class="sa-top-actions"><button class="sa-icon-btn" data-act="dayStep" data-v="-1" aria-label="Previous day">${ic('chevL', 20)}</button>${isToday ? '' : '<button class="sa-link" data-act="dayStep" data-v="0">Today</button>'}<button class="sa-icon-btn" data-act="dayStep" data-v="1" aria-label="Next day">${ic('chevR', 20)}</button></div></div>
+      ${(() => { const dp = state.days[day]; const planSet = !!(dp && (dp.slots || dp.photo)); return planSet ? '' : `<div class="sa-wrapchips" style="margin-bottom:var(--s4)"><button type="button" class="sa-btn sm primary" data-act="sheet" data-t="day" data-d="${day}">${ic('edit', 18)}Plan this day</button><label class="sa-btn sm">${ic('image', 18)}Timetable photo<input class="sa-file" type="file" accept="image/*" data-in="dayPhotoStart" data-d="${day}"></label></div>`; })()}
+      <div class="sa-rows">${lecs.length ? `<div class="sa-pa" style="padding:var(--s3) 0"><button type="button" class="sa-btn${lecs.every(l => l.status === 'present') ? ' on-present' : ''}" data-act="markAll" data-s="present" data-d="${day}" aria-pressed="${lecs.every(l => l.status === 'present')}">${tick}All present</button><button type="button" class="sa-btn${lecs.every(l => l.status === 'absent') ? ' on-absent' : ''}" data-act="markAll" data-s="absent" data-d="${day}" aria-pressed="${lecs.every(l => l.status === 'absent')}">${cross}All absent</button></div>` + lecs.map(lecRow).join('') : `<div class="sa-row"><p class="muted">Nothing scheduled ${isToday ? 'today' : 'on ' + longDate(day)}.</p></div>`}</div></section>${upNext}`;
+    const banner = (!opts.hosted && !standalone() && !state.installHide && (deferred || isIOS || opts.showInstall)) ? `<div class="sa-banner"><div><b>Install SmartAttend</b><span class="small muted">Works offline from your home screen.</span></div><div class="sa-wrapchips"><button type="button" class="sa-btn sm primary" data-act="install">Install</button><button type="button" class="sa-icon-btn" data-act="installHide" aria-label="Dismiss">${ic('x', 18)}</button></div></div>` : '';
+    return `<div class="sa-view">${banner}<div class="micro" style="margin-bottom:var(--s2)">Till ${longDate(todayFn())}</div><div class="sa-two-col sa-today-cols"><div class="sa-tl">${left}</div><div class="sa-tr">${right}</div></div></div>`;
+  }
+
+  function monthCells(ym) {
+    const [y, m] = ym.split('-').map(Number); const first = `${ym}-01`; const lead = L.dow(first); const dim = new Date(y, m, 0).getDate();
+    const cells = []; for (let i = -lead; i < Math.ceil((lead + dim) / 7) * 7 - lead; i++) cells.push(L.addDays(first, i)); return cells;
+  }
+  const calLecs = d => { const subs = subjects(); return L.lecturesOn(state, d).filter(l => subs.some(s => s.id === l.subjectId) && (ui.calFilter === 'all' || l.subjectId === ui.calFilter)); };
+  const dayDots = d => calLecs(d).slice(0, 6).map(l => `<span class="sa-dot ${l.status === 'present' ? '' : l.status === 'absent' ? 'a' : l.status ? 'g' : 'n'}"></span>`).join('');
+  function vCalendar() {
+    const subs = subjects(); if (!subs.length) return `<div class="sa-view">${empty('No subjects yet', 'Add subjects and lectures to fill your calendar.', '<button class="sa-btn primary" data-act="sheet" data-t="subject">Add a subject</button>')}</div>`;
+    const [y, m] = ui.calMonth.split('-').map(Number); const today = todayFn();
+    const filters = `<div class="sa-scroll" role="group" aria-label="Filter by subject"><button class="sa-filter" data-act="calFilter" data-v="all" aria-pressed="${ui.calFilter === 'all'}">All subjects</button>${subs.map(s => `<button class="sa-filter" data-act="calFilter" data-v="${s.id}" aria-pressed="${ui.calFilter === s.id}">${esc(filterName(s))}</button>`).join('')}</div>`;
+    const inMonthRecs = Object.values(state.records).filter(r => r.date.startsWith(ui.calMonth) && subs.some(s => s.id === r.subjectId) && (ui.calFilter === 'all' || r.subjectId === ui.calFilter));
+    const mt = L.tally(inMonthRecs);
+    let body;
+    if (ui.calView === 'grid') {
+      const sel = ui.calSel; const lecs = calLecs(sel);
+      body = `<div class="sa-two-col"><div><div class="sa-cal-head"><button class="sa-icon-btn" data-act="month" data-v="-1" aria-label="Previous month">${ic('chevL', 20)}</button><h2>${MONTHS[m - 1]} ${y}</h2><button class="sa-icon-btn" data-act="month" data-v="1" aria-label="Next month">${ic('chevR', 20)}</button></div>
+        <div class="sa-grid7">${DAYS.map(d => `<div class="sa-dow">${d.slice(0, 1)}</div>`).join('')}${monthCells(ui.calMonth).map(d => `<button class="sa-day ${d.slice(0, 7) !== ui.calMonth ? 'out' : ''} ${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''}" data-act="calSel" data-d="${d}" aria-label="${longDate(d)}" aria-pressed="${d === sel}"><span class="tab-num">${+d.slice(8)}</span><span class="sa-dots">${dayDots(d)}</span></button>`).join('')}</div>
+        <div class="sa-legend"><span><i class="sa-dot"></i>Present</span><span><i class="sa-dot a"></i>Absent</span><span><i class="sa-dot g"></i>Cancelled or holiday</span><span><i class="sa-dot n"></i>Not marked</span></div></div>
+        <div class="sa-section"><div class="sa-h"><h2>${DAYS[L.dow(sel)]}, ${dmy(sel)}</h2><button class="sa-link" data-act="sheet" data-t="extra" data-d="${sel}">Add lecture</button></div><div class="sa-rows">${lecs.length ? lecs.map(lecRow).join('') : '<div class="sa-row"><p class="muted">No lectures on this day.</p></div>'}</div></div></div>`;
+    } else {
+      const recs = Object.entries(state.records).filter(([, r]) => subs.some(s => s.id === r.subjectId) && (ui.calFilter === 'all' || r.subjectId === ui.calFilter)).sort((a, b) => (b[1].date + (b[1].start || '')).localeCompare(a[1].date + (a[1].start || '')));
+      const byMonth = {}; recs.forEach(([k, r]) => { (byMonth[r.date.slice(0, 7)] ||= []).push([k, r]); });
+      body = `<div class="sa-section">${recs.length ? Object.entries(byMonth).map(([mo, list]) => { const tt = L.tally(list.map(x => x[1])); return `<div class="sa-h" style="margin-top:var(--s5)"><h2>${MONTHS[+mo.slice(5) - 1]} ${mo.slice(0, 4)}</h2><span class="small muted tab-num">${tt.attended} of ${tt.conducted} attended</span></div><div class="sa-rows">${list.map(([k, r]) => `<div class="sa-row"><div class="sa-row-top"><div class="sa-row-title">${esc(subjName(r.subjectId))}<div class="sa-row-sub">${shortDate(r.date)} \u00b7 ${t12(r.start)}</div></div>${statusChip(r.status)}</div><div class="sa-more">${recControls(k)}</div></div>`).join('')}</div>`; }).join('') : '<p class="muted">No marked lectures yet.</p>'}</div>`;
+    }
+    return `<div class="sa-view"><div class="sa-h"><h2 style="font-size:28px">Calendar</h2>${seg('calView', [['grid', 'Month'], ['agenda', 'History']], ui.calView)}</div>${filters}<p class="small muted tab-num" style="margin-top:var(--s2)">${MONTHS[m - 1]}: ${mt.attended} present, ${mt.missed} absent${mt.cancelled + mt.holiday ? `, ${mt.cancelled + mt.holiday} cancelled or holiday` : ''}.</p>${body}</div>`;
+  }
+
+  function vSubjects() {
+    if (ui.subj) return vSubjectDetail();
+    const subs = subjects();
+    return `<div class="sa-view"><div class="sa-h"><h2 style="font-size:28px">Subjects</h2><button class="sa-btn primary sm" data-act="sheet" data-t="subject">${ic('plus', 18)}Add subject</button></div>
+      <p class="small muted" style="margin-bottom:var(--s4)">${esc(semName())} \u00b7 ${subs.length} subjects \u00b7 ${subs.reduce((a, s) => a + (+s.credits || 0), 0)} credits</p>
+      ${subs.length ? `<div class="sa-rows">${subs.map(subjectRow).join('')}</div>` : empty('No subjects in this semester', 'Add subjects with their code, credits and faculty.', '<button class="sa-btn primary" data-act="sheet" data-t="subject">Add a subject</button>')}${subs.length ? `<button type="button" class="sa-btn primary sm block sa-share-btn" data-act="shareOpen">${ic('share', 18)}Share your journey</button>` : ''}</div>`;
+  }
+  function vSubjectDetail() {
+    const s = subj(ui.subj); if (!s) { ui.subj = null; return vSubjects(); }
+    const t = statsOf(s); const p = L.pct(t.attended, t.conducted); const st = standing(t.attended, t.conducted);
+    const recs = Object.entries(state.records).filter(([, r]) => r.subjectId === s.id).sort((a, b) => (b[1].date + (b[1].start || '')).localeCompare(a[1].date + (a[1].start || '')));
+    const mk = L.marksFor(ruleOf(s), p);
+    return `<div class="sa-view" style="view-transition-name:subj-${s.id}"><button class="sa-link" data-act="closeSubj" style="margin-left:-4px">${ic('chevL', 18)} All subjects</button>
+      <div class="sa-h" style="margin-top:var(--s2)"><div><h2 style="font-size:28px;letter-spacing:-.02em">${esc(s.name)}</h2><p class="small muted">${esc(s.code || '')}${s.code ? ' \u00b7 ' : ''}${s.credits} credits${s.faculty ? ' \u00b7 ' + esc(s.faculty) : ''}</p></div></div>
+      <section class="sa-card sa-hero"><div class="sa-hero-top"><div><div class="micro">Attendance</div><div class="sa-big num">${n1(p)}<small>%</small></div></div><div class="sa-verdict">${st.chip}</div></div>${wave(p, '', true)}
+        <div class="sa-facts"><div class="sa-fact"><span class="micro">Conducted</span><b>${t.conducted}</b></div><div class="sa-fact"><span class="micro">Attended</span><b>${t.attended}</b></div><div class="sa-fact"><span class="micro">Missed</span><b>${t.missed}</b></div></div>
+        <p class="small muted">${st.text} ${t.cancelled + t.holiday ? `${t.cancelled} cancelled and ${t.holiday} holiday not counted.` : ''} Attendance marks: <b>${mk.marks}</b> of ${ruleOf(s).max}${mk.eligible ? '' : ' (below minimum)'}.</p></section>
+      <div class="sa-wrapchips" style="margin-top:var(--s4)"><button class="sa-btn sm" data-act="sheet" data-t="subject" data-id="${s.id}">${ic('edit', 18)}Edit</button><button class="sa-btn sm" data-act="sheet" data-t="extra" data-sid="${s.id}" data-d="${todayFn()}">${ic('plus', 18)}Add lecture record</button><button class="sa-btn sm danger" data-act="delSubj" data-id="${s.id}">${ic('trash', 18)}Delete</button></div>
+      <section class="sa-section"><div class="sa-h"><h2>Records</h2><span class="small muted">${recs.length} total</span></div><div class="sa-rows">${recs.length ? recs.map(([k, r]) => `<div class="sa-row"><div class="sa-row-top"><div class="sa-row-title">${shortDate(r.date)}<div class="sa-row-sub">${t12(r.start)}${r.end ? ' to ' + t12(r.end) : ''}</div></div>${statusChip(r.status)}</div><div class="sa-more">${recControls(k)}</div></div>`).join('') : '<div class="sa-row"><p class="muted">No marks yet for this subject.</p></div>'}</div></section></div>`;
+  }
+
+  function slotCard(sl) {
+    const s = subj(sl.subjectId);
+    return `<div class="sa-slot"><div class="t">${t12(sl.start)}<small>to ${t12(sl.end)}</small></div><div><div class="sa-row-title">${esc(s ? s.name : '')}</div><div class="sa-row-sub">${[sl.room, sl.faculty || (s && s.faculty)].filter(Boolean).map(esc).join(' \u00b7 ') || 'No room set'}</div>
+      <div class="sa-slot-actions"><button class="sa-btn sm ghost" data-act="sheet" data-t="slot" data-id="${sl.id}" aria-label="Edit lecture">${ic('edit', 18)}</button><button class="sa-btn sm ghost" data-act="sheet" data-t="dup" data-id="${sl.id}" aria-label="Duplicate lecture">${ic('copy', 18)}</button><button class="sa-btn sm ghost sa-del" data-act="delSlot" data-id="${sl.id}" aria-label="Delete lecture">${ic('trash', 18)}</button></div></div></div>`;
+  }
+  function dayPlansSection(main) {
+    const ds = Object.keys(state.days).filter(d => state.days[d].slots || state.days[d].photo).sort().reverse().slice(0, main ? 24 : 12);
+    if (!ds.length && !main) return '';
+    const help = state.useWeekly ? 'Planning today or a future date updates that weekday from then on. Past dates and marks stay unchanged.' : 'Change one date only. Past marks stay unchanged.';
+    return `<section class="sa-section" id="day-plans"><div class="sa-h"><h2>Day plans</h2></div>
+      <p class="muted" style="margin-bottom:var(--s4)">${help}</p>
+      <div class="sa-rows">${ds.length ? ds.map(d => { const x = state.days[d]; const n = x.slots ? x.slots.length : 0; return `<div class="sa-row"><button type="button" class="sa-tap" data-act="sheet" data-t="day" data-d="${d}"><div class="sa-row-top"><div class="sa-row-title">${shortDate(d)}<div class="sa-row-sub">${n ? n + ' lecture' + (n > 1 ? 's' : '') + ' planned' : 'Photo only'}${x.photo && n ? ' \u00b7 photo attached' : ''}</div></div><span class="sa-chip ${n ? 'ok' : ''}">${n ? 'Day plan' : 'Photo'}</span></div></button></div>`; }).join('') : '<div class="sa-row"><p class="muted">No day plans yet.</p></div>'}</div></section>`;
+  }
+  function nextSemName() {
+    const cur = state.semesters.find(x => x.id === state.sem); const names = new Set(state.semesters.map(x => x.name.trim().toLowerCase()));
+    const m = cur && cur.name.match(/^(.*?)(\d+)\s*$/); let n = m ? +m[2] + 1 : state.semesters.length + 1; const base = m ? m[1] : 'Semester ';
+    while (names.has((base + n).trim().toLowerCase())) n++; return base + n;
+  }
+  function overlapSlot(dow, start, end, selfId, today) { return state.slots.find(x => x.id !== selfId && x.dow === dow && (x.to == null || x.to >= today) && x.start < end && start < x.end); }
+  function vTimetable() {
+    const subs = subjects(); const today = todayFn();
+    if (!subs.length) return `<div class="sa-view">${empty('Add subjects first', (state.useWeekly ? 'A timetable assigns your subjects to weekly time slots.' : 'Add subjects first, then plan your days.'), `<div class="sa-wrapchips"><button class="sa-btn primary sm" data-act="sheet" data-t="subject">Add a subject</button><label class="sa-btn sm">${ic('image', 18)}Timetable photo<input class="sa-file" type="file" accept="image/*" data-in="timetablePhoto"></label></div>`)}</div>`;
+    const nextDow = (dw, from) => { let d = from; while (L.dow(d) !== dw) d = L.addDays(d, 1); return d; };
+    const active = d => { const nx = nextDow(d, today); return L.lecturesOn(state, nx).filter(l => subs.some(x => x.id === l.subjectId)).map(l => ({ ...l, nx })); };
+    const tipSeen = k => { try { return !!(JSON.parse(localStorage.getItem('smartattend.tips') || '{}')[k]); } catch (_) { return false; } };
+    const tipHtml = (k, txt, force) => tipSeen(k) && !force ? '' : `<div class="sa-tip" role="note"><span class="sa-tip-arr" aria-hidden="true"></span>${txt}<button type="button" class="sa-tip-ok" data-act="tipOk" data-v="${k}">Got it</button></div>`;
+    const gridCard = (l, showTip) => {
+      const tpl = !l.extra && l.slotId && state.slots.some(s => s.id === l.slotId);
+      if (tpl) return slotCard(state.slots.find(s => s.id === l.slotId));
+      const s = subj(l.subjectId);
+      return `<div class="sa-slot"><div class="t">${t12(l.start)}<small>to ${t12(l.end)}</small></div><div><div class="sa-row-title">${esc(s ? s.name : '')}</div><div class="sa-row-sub">${[l.room, (s && s.faculty)].filter(Boolean).map(esc).join(' \u00b7 ') || 'Not part of the weekly timetable'}</div>
+        <div class="sa-slot-actions">${state.useWeekly ? `<button type="button" class="sa-chip" data-act="tipShow" data-k="${esc(l.key || l.start + l.subjectId)}" aria-label="What is an extra lecture?">Extra</button>` : ''}<button class="sa-btn sm ghost" data-act="sheet" data-t="day" data-d="${l.nx}" aria-label="Edit this day">${ic('edit', 18)}</button></div>${state.useWeekly && ((showTip && !tipSeen('oneoff')) || ui.tipOpen === (l.key || l.start + l.subjectId)) ? tipHtml('oneoff', 'Extra means one date only. It does not repeat, and your weekly timetable stays the same.', true) : ''}</div></div>`;
+    };
+    const head = `<div class="sa-h" style="gap:var(--s2)"><h2 style="font-size:28px">Timetable</h2><div class="sa-tt-acts"><button class="sa-btn sm primary" data-act="sheet" data-t="day" data-d="${tomorrow()}">Plan a day</button></div></div>
+      <label class="sa-card sa-photo-card"><span class="ico">${ic('image', 28)}</span><span><b>Add timetable photo</b><span class="small muted">Lectures are read from it. You check them before saving</span></span><input class="sa-file" type="file" accept="image/*" data-in="timetablePhoto"></label>`;
+    if (!state.useWeekly) return `<div class="sa-view">${head}${dayPlansSection(true)}</div>`;
+    return `<div class="sa-view">${head}
+      <div class="sa-wrapchips" style="margin-bottom:var(--s4)"><button class="sa-btn sm" data-act="sheet" data-t="slot">${ic('plus', 18)}Add repeating lecture</button></div>${tipHtml('rep', 'Adds a lecture to your weekly timetable. It repeats every week from today.')}
+      <div class="sa-hide-desktop" style="margin-bottom:var(--s4)">${seg('ttDay', DAYS.map((d, i) => [i, d]), ui.ttDay, 'current', 'full')}</div>
+      <div class="sa-days">${DAYS.map((d, i) => `<div class="sa-daycol ${ui.ttDay === i ? 'sel' : ''}"><div class="sa-h"><h3>${DAYS_LONG[i]}</h3><span class="small muted">${active(i).length}</span></div>${active(i).length ? (() => { let shown = false; return active(i).map(l => { const oo = !(!l.extra && l.slotId && state.slots.some(s => s.id === l.slotId)); const t = oo && !shown && ui.ttDay === i; if (t) shown = true; return gridCard(l, t); }).join(''); })() : '<p class="small faint" style="padding:var(--s3) 0">Free day</p>'}</div>`).join('')}</div>
+      ${dayPlansSection()}</div>`;
+  }
+
+  /* tools */
+  function calcBase() {
+    const c = ui.calc;
+    if (c.manual) return { a: +c.a || 0, c: +c.c || 0, subjectId: c.subj === 'all' ? null : c.subj };
+    if (c.subj === 'all') { const t = overall(); return { a: t.attended, c: t.conducted, subjectId: null }; }
+    const s = subj(c.subj); const t = s ? statsOf(s) : { attended: 0, conducted: 0 }; return { a: t.attended, c: t.conducted, subjectId: c.subj };
+  }
+  function calcOut() {
+    const b = calcBase(); const c = ui.calc; const Tt = state.target / 100; const p = L.pct(b.a, b.c);
+    const skip = L.safeToSkip(b.a, b.c, Tt), must = L.mustAttend(b.a, b.c, Tt);
+    const ok = p === null || p >= state.target - 1e-9;
+    const today = todayFn();
+    const auto = state.semEnd ? L.remainingLectures(state, b.subjectId, today, state.semEnd) : null;
+    const R = c.remain !== '' ? Math.max(0, parseInt(c.remain, 10) || 0) : (auto > 0 ? auto : null);
+    const ach = R != null ? L.achievable(b.a, b.c, R, Tt) : null;
+    const sim = L.simulate(b.a, b.c, Math.max(0, +c.p || 0), Math.max(0, +c.q || 0));
+    const pr = n => [L.project(b.a, b.c, n, n), L.project(b.a, b.c, n, 0)];
+    return `<div class="sa-stats four" style="margin-top:var(--s4)"><div class="sa-stat"><span class="micro">Current</span><b class="tab-num">${n1(p)}${p === null ? '' : '%'}</b><span class="small muted tab-num">${b.a} of ${b.c}</span></div>
+      <div class="sa-stat ${ok && p !== null ? 'accentb' : ''}"><span class="micro">Safe to skip</span><b>${ok ? skip : 0}</b><span class="small">${ok ? (skip ? 'lectures in a row' : 'none right now') : 'below target'}</span></div>
+      <div class="sa-stat ${!ok ? 'accentb' : ''}"><span class="micro">Must attend</span><b>${fmtInf(must)}</b><span class="small">${must ? 'in a row to reach ' + state.target + '%' : 'already there'}</span></div>
+      <div class="sa-stat"><span class="micro">To recover</span><b>${ok ? 0 : fmtInf(must)}</b><span class="small">${ok ? 'nothing to recover' : 'consecutive classes'}</span></div></div>
+      <div class="sa-section"><div class="sa-h"><h3>Next 5 and 10 lectures</h3></div><table class="sa-table"><thead><tr><th>Lectures</th><th>Attend all</th><th>Miss all</th></tr></thead><tbody>${[5, 10].map(n => { const [x, y] = pr(n); return `<tr><td>Next ${n}</td><td>${n1(x)}%</td><td>${n1(y)}%</td></tr>`; }).join('')}</tbody></table></div>
+      <div class="sa-section"><div class="sa-h"><h3>Simulate</h3><span class="small muted">Next lectures</span></div><div class="sa-two"><div class="sa-field"><label for="sim-p">Present</label><input id="sim-p" class="sa-input" inputmode="numeric" type="number" min="0" data-in="calc.p" value="${esc(c.p)}"></div><div class="sa-field"><label for="sim-q">Absent</label><input id="sim-q" class="sa-input" inputmode="numeric" type="number" min="0" data-in="calc.q" value="${esc(c.q)}"></div></div><p id="sim-note" style="margin-top:var(--s3)">You would be at <b class="num" style="font-size:20px">${n1(sim)}%</b> ${sim !== null && sim >= state.target - 1e-9 ? '<span class="sa-chip ok">At or above target</span>' : '<span class="sa-chip bad">Below target</span>'}</p></div>
+      <div class="sa-section"><div class="sa-h"><h3>Can you still reach ${state.target}% by semester end?</h3></div>
+        <div class="sa-field"><label for="remain">Lectures left${auto > 0 ? ` (${auto} on your timetable)` : ''}</label><input id="remain" class="sa-input" type="number" min="0" inputmode="numeric" data-in="calc.remain" placeholder="${auto > 0 ? auto : 'Type how many lectures are left'}" value="${esc(c.remain)}"></div>
         <div id="ach-note">${R === 0 && ach ? `<p class="sa-note ${ach.ok ? 'ok' : 'bad'}" style="margin-top:var(--s3)">${ach.ok ? 'Yes. No lectures are left, and you are already at the target.' : `No. With no lectures left, you stay at ${n1(p)}%.`}</p>` : ach ? `<p class="sa-note ${ach.ok ? 'ok' : 'bad'}" style="margin-top:var(--s3)">${ach.ok ? `Yes. Attend at least <b>${ach.needAttend}</b> of the remaining ${ach.R}, which means you can skip up to <b>${ach.canSkip}</b>. Best possible: ${n1(ach.bestPct)}%.` : `No. Even if you attend all ${ach.R}, you get to ${n1(ach.bestPct)}%. You are ${ach.impossibleBy} lecture${ach.impossibleBy === 1 ? '' : 's'} short.`}</p>` : '<p class="small muted" style="margin-top:var(--s3)">Set a semester end date in Settings, or type how many lectures are left.</p>'}</div></div>`;
   }
   function tAttendance() {
@@ -410,6 +781,7 @@ export function mount(root, storage, opts = {}) {
   }
 
   function vSettings() {
+    const sampleSettings = `<section class="sa-card" aria-label="Attendance data" style="margin:16px 0"><div class="sa-form"><div><h3 style="margin-bottom:6px">Attendance data</h3><p class="small muted">Showing ${sampleMode ? 'sample data' : 'your real data'}. Switching keeps both sets of records.</p></div>${seg('sampleSelect', [['real','Real data'],['sample','Sample data']], sampleMode ? 'sample' : 'real', 'pressed', 'full')}${!sampleMode && !readSampleState() ? '<button type="button" class="sa-btn primary" data-act="sampleLoad">Load sample data</button>' : ''}${sampleMode ? '<button type="button" class="sa-btn" data-act="sampleClear">Clear sample data</button>' : ''}</div></section>`;
     const sec = (key, title, hint, inner) => `<details class="sa-collapse" ${ui.sec[key] ? 'open' : ''}><summary data-act="sec" data-v="${key}"><span class="sa-collapse-t"><b>${title}</b><span class="small muted">${hint}</span></span><span class="sa-collapse-chev">${ic('chevR', 18)}</span></summary><div class="sa-collapse-body">${inner}</div></details>`;
     return `<div class="sa-view"><div class="sa-h"><h2 style="font-size:28px">Settings</h2></div>
       ${installCard()}<div style="height:24px"></div>
@@ -422,21 +794,21 @@ export function mount(root, storage, opts = {}) {
         ${sec('grades', 'Grading system', 'Grade points and minimum marks', `<div><div class="sa-rows sa-grades"><div class="sa-three sa-thead" style="padding:0 0 var(--s2);border-bottom:1px solid var(--line-strong)"><span class="micro">Grade</span><span class="micro">Points</span><span class="micro">Min marks (%)</span></div>${state.grades.map((g, i) => `<div class="sa-three" style="padding:var(--s1) 0"><input class="sa-input" name="gl${i}" value="${esc(g.label)}" aria-label="Grade"><input class="sa-input" name="gp${i}" value="${g.point}" type="number" step="0.5" inputmode="decimal" aria-label="Grade points"><input class="sa-input" name="gm${i}" value="${g.min}" type="number" inputmode="decimal" aria-label="Minimum percent"></div>`).join('')}</div><p class="small muted" style="margin-top:var(--s2)">Grade, points, minimum percent of total marks.</p>`)}
         <button class="sa-btn primary block" type="submit">Save settings</button></form></div>
       ${sec('rule', 'Attendance to marks rule', 'Max ' + state.rule.max + ' marks \u00b7 minimum ' + state.rule.minElig + '%', `<p class="small muted" style="margin-bottom:var(--s3)">${state.rule.slabs.length} slabs. Individual subjects can override it in Plan.</p><button class="sa-btn sm" data-act="sheet" data-t="rule" data-sid="">${ic('edit', 18)}Edit rule</button>`)}
-      ${sec('backup', 'Backup and restore', 'Download, export or restore your data', `<div class="sa-form">
+      ${sampleMode ? '<div class="sa-card"><b>Backup and restore</b><p class="small muted" style="margin:6px 0 0">Switch to Real data to back up, restore or export your own records.</p></div>' : sec('backup', 'Backup and restore', 'Download, export or restore your data', `<div class="sa-form">
         <p class="small muted">Your data lives only in this browser. Download a backup to move it or keep it safe. The backup file carries your timetable photos; the text version does not.</p>
         <div class="sa-wrapchips"><button class="sa-btn" data-act="exportJson">Download backup</button><button class="sa-btn" data-act="exportCsv">Export attendance CSV</button><button class="sa-btn ghost" data-act="showBackup">${ui.backupText ? 'Hide' : 'Show'} backup text</button></div>
         ${ui.backupText ? `<textarea class="sa-input" readonly aria-label="Backup text">${esc(JSON.stringify(state))}</textarea>` : ''}
         <div class="sa-field"><label for="restore-file">Restore from a backup file</label><input id="restore-file" class="sa-input" style="padding-top:var(--s3)" type="file" accept="application/json,.json" data-in="restoreFile"></div>
         <div class="sa-field"><label for="restore-text">Or paste backup text</label><textarea id="restore-text" class="sa-input" placeholder="Paste backup JSON here"></textarea></div>
         <button class="sa-btn" data-act="restoreText">${ui.confirm === 'restore' ? 'Tap again to replace all data' : 'Restore from pasted text'}</button></div>`)}
-      ${sec('data', 'Erase data', 'Erase everything on this device', `<div class="sa-wrapchips"><button class="sa-btn danger" data-act="wipe">${ui.confirm === 'wipe' ? 'Tap again to erase everything' : 'Erase all data'}</button></div>`)}</div>`;
+      ${sampleMode ? '' : sec('data', 'Erase data', 'Erase everything on this device', `<div class="sa-wrapchips"><button class="sa-btn danger" data-act="wipe">${ui.confirm === 'wipe' ? 'Tap again to erase everything' : 'Erase all data'}</button></div>`)}${sampleSettings}</div>`;
   }
 
   /* sheets */
   function sheetHtml() {
     const sh = ui.sheet; if (!sh) return '';
     const close = '<button type="button" class="sa-btn ghost" data-act="closeSheet">Cancel</button>';
-    if (sh.t === 'confirm') return `<dialog class="sa-sheet sa-confirm" aria-label="Confirm"><div class="grab"></div><h2>${esc(sh.title)}</h2><p class="sa-confirm-msg">${esc(sh.msg)}</p><div class="sa-confirm-btns"><button type="button" class="sa-btn" data-act="confirmNo">Cancel</button><button type="button" class="sa-btn dangerfill" data-act="confirmYes">Delete</button></div></dialog>`;
+    if (sh.t === 'confirm') return `<dialog class="sa-sheet sa-confirm" aria-label="Confirm"><div class="grab"></div><h2>${esc(sh.title)}</h2><p class="sa-confirm-msg">${esc(sh.msg)}</p><div class="sa-confirm-btns"><button type="button" class="sa-btn" data-act="confirmNo">Cancel</button><button type="button" class="sa-btn ${sh.act === 'sampleLoad' ? 'primary' : 'dangerfill'}" data-act="confirmYes">${sh.act === 'sampleLoad' ? 'Load sample data' : sh.act === 'sampleClear' ? 'Clear sample data' : 'Delete'}</button></div></dialog>`;
     let inner = '';
     if (sh.t === 'subject') { const s = sh.id ? subj(sh.id) : { name: '', code: '', faculty: '', credits: 3 };
       inner = `<h2>${sh.id ? 'Edit subject' : 'Add subject'}</h2><form class="sa-form" data-form="subject" data-id="${sh.id || ''}">${field('Name', input('name', s.name, 'required autocomplete="off"'))}${field('Short name (optional, filters only)', input('shortName', s.shortName === undefined ? (filterName(s) === s.name ? '' : filterName(s)) : s.shortName, 'autocomplete="off"'))}<div class="sa-two">${field('Code', input('code', s.code))}${field('Credits', input('credits', s.credits, 'type="number" min="0" step="0.5" inputmode="decimal"'))}</div>${field('Faculty (optional)', input('faculty', s.faculty))}${field('Semester', `<select class="sa-input" name="sem">${state.semesters.map(x => `<option value="${x.id}" ${x.id === (s.sem || state.sem) ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`)}<div class="sa-pa"><button class="sa-btn primary" type="submit">Save</button>${close}</div></form>`; }
@@ -485,11 +857,13 @@ export function mount(root, storage, opts = {}) {
     const h = document.documentElement; if (h) h.style.backgroundColor = night ? '#121417' : '';
     if (document.body) document.body.style.backgroundColor = night ? '#121417' : '';
   }
+  const PH_TAGS = [['nav button[data-act="tab"]', el => 'tab_' + el.dataset.v], ['button[data-act="mark"]', () => 'attendance_mark'], ['button[data-act="sheet"][data-t="subject"]:not([data-id])', () => 'subject_add'], ['button[data-act="sheet"][data-t="extra"]', () => 'lecture_add'], ['button[data-act="sampleLoad"]', () => 'sample_load'], ['button[data-act="sampleClear"]', () => 'sample_clear'], ['form[data-form="settings"] button[type="submit"]', () => 'settings_save']];
+  function tagAnalytics(host) { for (const [sel, name] of PH_TAGS) host.querySelectorAll(sel).forEach(el => { const n = name(el); if (n) el.setAttribute('data-ph-event', n); }); }
   function render() {
     const keepScroll = window.scrollY; const th = theme(); paintChrome(th);
     const fab = ui.tab === 'settings' ? '' : `<div class="sa-fab-wrap ${ui.fab ? 'open' : ''}"><div class="sa-fab-scrim" data-act="fab" aria-hidden="true"></div><div class="sa-fab-menu" ${ui.fab ? '' : 'inert'}><button data-act="sheet" data-t="subject">${ic('book', 18)}Add subject</button><button data-act="sheet" data-t="extra" data-d="${todayFn()}">${ic('note', 18)}Add lecture record</button><button data-act="sheet" data-t="holiday">${ic('sun', 18)}Mark holiday</button></div><button class="sa-fab" data-act="fab" aria-expanded="${ui.fab}" aria-label="Add">${ic('plus', 26)}</button></div>`;
     const nextHtml = `<div class="sa ${opts.hosted ? 'hosted' : ''}" data-theme="${th}"><div class="sa-shell"><nav class="sa-nav" data-pill="nav" aria-label="Main">${TABS.map(([k, l, i]) => `<button data-act="tab" data-v="${k}" ${ui.tab === k ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span></button>`).join('')}<span class="pill"></span></nav>
-      <main class="sa-main"><header class="sa-top"><div class="sa-brand"><span class="sa-logo">${MARK_HDR}</span>SmartAttend</div><div class="sa-top-actions"><button class="sa-icon-btn" data-act="theme" aria-label="Switch to ${th === 'night' ? 'warm paper' : 'night'} theme"><span class="sa-swap">${ic(th === 'night' ? 'sun' : 'moon', 20)}</span></button><button class="sa-icon-btn" data-act="tab" data-v="settings" aria-label="Settings">${ic('gear', 20)}</button></div></header>${view()}${opts.hosted ? fab : ''}</main>${opts.hosted ? '' : fab}${sheetHtml()}${ui.splash ? `<div class="sa-splash">${MARK_SPLASH(th)}</div>` : ''}</div></div>`;
+      <main class="sa-main"><header class="sa-top"><div class="sa-brand"><span class="sa-logo">${MARK_HDR}</span>SmartAttend</div><div class="sa-top-actions"><button class="sa-icon-btn" data-act="theme" aria-label="Switch to ${th === 'night' ? 'warm paper' : 'night'} theme"><span class="sa-swap">${ic(th === 'night' ? 'sun' : 'moon', 20)}</span></button><button class="sa-icon-btn" data-act="tab" data-v="settings" aria-label="Settings">${ic('gear', 20)}</button></div></header>${sampleMode ? '<p class="sa-note" role="status"><strong>Sample data</strong> · Your own records are unchanged. Switch to Real data in Settings to return.</p>' : ''}${view()}${opts.hosted ? fab : ''}</main>${opts.hosted ? '' : fab}${sheetHtml()}${ui.splash ? `<div class="sa-splash">${MARK_SPLASH(th)}</div>` : ''}</div></div>`;
     const sig = [ui.tab, ui.subj || '', th, ui.sheet ? [ui.sheet.t, ui.sheet.id || '', ui.sheet.d || '', ui.sheet.sid || ''].join('~') : '', opts.hosted ? 1 : 0].join('|');
     let morphed = false;
     if (root.firstElementChild && !ui.splash && sig === lastSig) {
@@ -497,6 +871,7 @@ export function mount(root, storage, opts = {}) {
       const tpl = document.createElement('template'); tpl.innerHTML = nextHtml; morphKids(root, tpl.content);
     } else root.innerHTML = nextHtml;
     lastSig = sig;
+    tagAnalytics(root);
     ui.splash = false;
     const spEl = root.querySelector('.sa-splash');
     if (spEl) { const dropSplash = () => { if (spEl.isConnected) spEl.remove(); }; spEl.addEventListener('animationend', dropSplash, { once: true }); setTimeout(dropSplash, 2400); }
@@ -597,10 +972,21 @@ export function mount(root, storage, opts = {}) {
     const el = e.target.closest('[data-act]'); if (!el) { if (ui.fab && !e.target.closest('.sa-fab-wrap')) setFab(false); return; }
     const a = el.dataset.act, v = el.dataset.v;
     const done = () => { save(); render(); };
+    if (sampleMode && ['tglNotify','exportJson','exportCsv','restoreText','showBackup','wipe','photoView'].includes(a)) { toast('Switch to Real data first'); return; }
     switch (a) {
       case 'tipShow': { ui.tipOpen = ui.tipOpen === el.dataset.k ? null : el.dataset.k; render(); break; }
       case 'tipOk': { ui.tipOpen = null; let t = {}; try { t = JSON.parse(localStorage.getItem('smartattend.tips') || '{}'); } catch (_) {} t[v] = 1; try { localStorage.setItem('smartattend.tips', JSON.stringify(t)); } catch (_) {} render(); break; }
       case 'tab': ui.tab = v; ui.subj = null; ui.fab = false; ui.confirm = null; render(); break;
+      case 'sampleSelect':
+        if (a === 'sampleSelect' && v === 'real') { if (sampleMode) switchSample(false); break; }
+      case 'sampleLoad': {
+        if (sampleMode) break;
+        if (readSampleState()) { switchSample(true); break; }
+        if (Object.keys(state.records).length) { ui.sheet = { t: 'confirm', act: 'sampleLoad', title: 'Switch to sample data?', msg: 'Sample attendance will replace what you see for now. Your own records will not be deleted. Switch to Real data in Settings to return to them.' }; render(); }
+        else switchSample(true);
+        break;
+      }
+      case 'sampleClear': if (sampleMode) { ui.sheet = {t:'confirm', act:'sampleClear', title:'Clear sample data?', msg:'This removes only the sample records and any changes you made to them. Your own records will stay as they are.'}; render(); } break;
       case 'shareOpen': openJourney({ state, subjects: subjects(), today: todayFn() }); break;
       case 'tglWeekly': state.useWeekly = !state.useWeekly; done(); break;
       case 'sec': e.preventDefault(); ui.sec[v] = !ui.sec[v]; render(); break;
@@ -630,7 +1016,7 @@ export function mount(root, storage, opts = {}) {
       case 'tglNotify': { if (notifOn()) { localStorage.setItem('smartattend.notify', 'off'); toast('Reminders off'); done(); } else { askNotify(); } break; }
       case 'closeSubj': ui.subj = null; ui.confirm = null; rerender(); break;
       case 'delSubj': { const sb = subj(el.dataset.id); ui.sheet = { t: 'confirm', title: 'Delete this subject?', msg: (sb ? sb.name : 'This subject') + ' and all of its lectures and attendance records are removed.', act: 'delSubj', id: el.dataset.id }; ui.fab = false; render(); break; }
-      case 'confirmYes': { const sh = ui.sheet; if (!sh || sh.t !== 'confirm') break; const a = sh.act, id = sh.id, back = sh.back; if (a === 'delSubj') { state.subjects = state.subjects.filter(s => s.id !== id); state.slots = state.slots.filter(s => s.subjectId !== id); Object.keys(state.records).forEach(k => { if (state.records[k].subjectId === id) delete state.records[k]; }); ui.subj = null; ui.sheet = null; toast('Subject deleted'); done(); break; } if (a === 'delSlot') { ui.sheet = null; L.deleteSlot(state, id, todayFn()); toast('Removed from today onward'); done(); break; } if (a === 'delCourse') { ui.sheet = null; state.gpa.courses = state.gpa.courses.filter(c => c.id !== id); done(); break; } if (a === 'delPrev') { ui.sheet = null; state.gpa.prev = state.gpa.prev.filter(x => x.id !== id); done(); break; } break; }
+      case 'confirmYes': { const sh = ui.sheet; if (!sh || sh.t !== 'confirm') break; const a = sh.act, id = sh.id, back = sh.back; if (a === 'sampleLoad') { switchSample(true); break; } if (a === 'sampleClear') { switchSample(false,true); break; } if (a === 'delSubj') { state.subjects = state.subjects.filter(s => s.id !== id); state.slots = state.slots.filter(s => s.subjectId !== id); Object.keys(state.records).forEach(k => { if (state.records[k].subjectId === id) delete state.records[k]; }); ui.subj = null; ui.sheet = null; toast('Subject deleted'); done(); break; } if (a === 'delSlot') { ui.sheet = null; L.deleteSlot(state, id, todayFn()); toast('Removed from today onward'); done(); break; } if (a === 'delCourse') { ui.sheet = null; state.gpa.courses = state.gpa.courses.filter(c => c.id !== id); done(); break; } if (a === 'delPrev') { ui.sheet = null; state.gpa.prev = state.gpa.prev.filter(x => x.id !== id); done(); break; } break; }
       case 'confirmNo': { const sh = ui.sheet; ui.sheet = (sh && sh.back) ? sh.back : null; render(); break; }
       case 'delSlot': { const sl = state.slots.find(x => x.id === el.dataset.id); if (!sl) break; ui.sheet = { t: 'confirm', title: 'Delete this lecture?', msg: subjName(sl.subjectId) + ', ' + t12(sl.start) + ' to ' + t12(sl.end) + ' on ' + DAYS_LONG[sl.dow] + 's, is removed from today onward.', act: 'delSlot', id: sl.id }; ui.fab = false; render(); break; }
       case 'sheet': if (el.dataset.t === 'day') { const d = el.dataset.d; ui.sheet = { t: 'day', d, draft: dayEntries(d), photoOnly: el.dataset.po === '1' }; ui.fab = false; render(); break; } ui.sheet = { t: el.dataset.t, id: el.dataset.id, sid: el.dataset.sid, d: el.dataset.d, dow: el.dataset.dow !== undefined ? +el.dataset.dow : undefined }; ui.fab = false; render(); break;
@@ -661,6 +1047,7 @@ export function mount(root, storage, opts = {}) {
   function onInput(e) {
     const el = e.target;
     const k = el.dataset && el.dataset.in; if (!k) return;
+    if (sampleMode && ['restoreFile','timetablePhoto','dayPhotoStart','dayPhoto'].includes(k)) { el.value = ''; toast('Switch to Real data to use your own files'); return; }
     if (k === 'siteUrl') { state.siteUrl = el.value.trim(); save(); const w = root.querySelector('.sa-qr-wrap'); const l = siteLink(); if (w) w.innerHTML = l ? qrSvg(l) : '<div class="sa-qr-empty">Open the live site to see the QR code.</div>'; const ll = root.querySelector('.sa-linkline'); if (ll) ll.textContent = l; return; }
     if (k === 'dmy') { const b = el.closest('.sa-datebox'); const t = b && b.querySelector('.sa-datetxt'); if (t && el.value) t.textContent = dmy(el.value); return; }
     if (k === 'dayDate') { if (!el.value || !ui.sheet || ui.sheet.d === el.value) return; const o = ui.sheet; const pd = o.pd || {}, od = o.od || {}; const nd = el.value; ui.sheet = { t: 'day', d: nd, draft: dayEntries(nd), pd, od, photoOnly: o.photoOnly, photo: (nd in pd) ? pd[nd] : undefined, ocr: od[nd] || null }; render(); return; }
@@ -772,7 +1159,7 @@ export function mount(root, storage, opts = {}) {
   }
   root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', e => { if (e.target.matches('select[data-in], input[type=file][data-in]')) onInput(e); }); root.addEventListener('submit', onSubmit);
   window.addEventListener('resize', () => placePills());
-  if (opts.sharedFile) processPhoto(opts.sharedFile).then(u => { ui.tab = 'timetable'; ui.sheet = { t: 'day', d: tomorrow(), draft: dayEntries(tomorrow()), photo: u }; render(); startOcr(opts.sharedFile, ui.sheet); }).catch(() => toast('Could not read the shared photo'));
+  if (opts.sharedFile && !sampleMode) processPhoto(opts.sharedFile).then(u => { ui.tab = 'timetable'; ui.sheet = { t: 'day', d: tomorrow(), draft: dayEntries(tomorrow()), photo: u }; render(); startOcr(opts.sharedFile, ui.sheet); }).catch(() => toast('Could not read the shared photo'));
   if (seedPlanFromSubjects()) save();
   { const sp = new URLSearchParams(location.search).get('subject'); if (sp && state.subjects.some(s => s.id === sp)) { ui.subj = sp; ui.tab = 'subjects'; } }
   document.addEventListener('visibilitychange', () => { if (document.hidden) checkReminders(); });
