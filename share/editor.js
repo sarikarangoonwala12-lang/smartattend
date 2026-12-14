@@ -14,6 +14,21 @@ function input(key,label,value){return `<label class="aj-field aj-text-field"><s
 function date(key,label,value,today){return `<label class="aj-field"><span>${label}</span><input type="date" data-field="${key}" value="${esc(value)}" max="${esc(today)}" required></label>`;}
 function artSize(n,w,h){return svg(`<rect x="${(24-w)/2}" y="${(24-h)/2}" width="${w}" height="${h}" rx="2"/>`);}
 const readyFonts=()=>Promise.allSettled(['380 100px "SA DM Sans"','660 25px "SA DM Sans"','450 100px "SA Fraunces"'].map(f=>document.fonts.load(f)));
+import { PALETTES,paintCard,cardTheme } from './art.js';
+const svg=(body)=>`<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const icons={close:svg('<path d="m6 6 12 12M18 6 6 18"/>'),save:svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>'),share:svg('<path d="M12 15V4m-4 4 4-4 4 4m-10 4v7h12v-7"/>'),story:`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="ajIg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FEDA75"/><stop offset=".35" stop-color="#FA7E1E"/><stop offset=".62" stop-color="#D62976"/><stop offset=".85" stop-color="#962FBF"/><stop offset="1" stop-color="#4F5BD5"/></linearGradient></defs><g stroke="url(#ajIg)" stroke-width="1.9" stroke-linecap="round"><rect x="3.1" y="3.1" width="17.8" height="17.8" rx="5.2"/><circle cx="12" cy="12" r="4.1"/></g><circle cx="17.3" cy="6.8" r="1.15" fill="url(#ajIg)"/></svg>`};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const names={colorful:'Colorful',mono:'Mono',duo:'Duo'};
+const sizes={story:['Story','9:16',12,21],post:['Portrait','4:5',15,19],square:['Square','1:1',17,17]};
+const encode=(canvas)=>new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('PNG unavailable')),'image/png'));
+const fineMotion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
+function requestDownload(blob,file){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=file;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),45000);}
+function labeledSelect(label,key,opts,current){return `<label class="aj-field"><span>${label}</span><select data-field="${key}">${opts.map(([id,v])=>`<option value="${id}" ${id===current?'selected':''}>${v}</option>`).join('')}</select></label>`;}
+const texts={name:'Add your name (optional)',college:'College (optional)',course:'Course (optional)',academicYear:'Academic year (optional)'};
+function input(key,label,value){return `<label class="aj-field aj-text-field"><span>${label}</span><input type="text" maxlength="56" data-field="${key}" placeholder="${texts[key]}" value="${esc(value)}"></label>`;}
+function date(key,label,value,today){return `<label class="aj-field"><span>${label}</span><input type="date" data-field="${key}" value="${esc(value)}" max="${esc(today)}" required></label>`;}
+function artSize(n,w,h){return svg(`<rect x="${(24-w)/2}" y="${(24-h)/2}" width="${w}" height="${h}" rx="2"/>`);}
+const readyFonts=()=>Promise.allSettled(['380 100px "SA DM Sans"','660 25px "SA DM Sans"','450 100px "SA Fraunces"'].map(f=>document.fonts.load(f)));
 
 // Editor is deliberately self-contained: no storage writes, no API, no global style changes.
 export function openJourney({state,subjects,today}){
@@ -31,7 +46,7 @@ export function openJourney({state,subjects,today}){
  <section class="aj-group" aria-label="Your name"><h3>Your name</h3><div class="aj-config">${input('name','Name','')}</div><p class="aj-hint">Hidden unless Student details is on for this card.</p></section>
  <section class="aj-group" aria-label="Show on this card"><h3>Show on this card</h3><div class="aj-config" data-visibility></div><p class="aj-hint">Nothing leaves this device unless you share it.</p></section>
  </div></div>
- <div class="aj-actions"><div class="aj-feedback" role="status"></div><div class="aj-pills"><button data-command="save" disabled>${icons.save} Save</button><button data-command="share" disabled>${icons.share} Share</button><button data-command="story" disabled>${icons.story} Story</button></div></div>`;
+ <div class="aj-actions"><div class="aj-feedback" role="status"></div><div class="aj-pills"><button data-command="save" data-ph-event="card_save" disabled>${icons.save} Save</button><button data-command="share" data-ph-event="card_share" disabled>${icons.share} Share</button><button data-command="story" data-ph-event="card_story" disabled>${icons.story} Story</button></div></div>`;
  const car=dlg.querySelector('.aj-carousel'), slides=[...car.children], status=dlg.querySelector('.aj-feedback'), buttons=[...dlg.querySelectorAll('.aj-pills button')];
  let pageTimer, stamp=0, waiting=0, exportState=null, fontReady=false;
  const conf=()=>settings.cards[settings.type];
