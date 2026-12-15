@@ -1,0 +1,356 @@
+// Data and copy for the Share Your Journey card studio.
+// Everything here reads the attendance records; nothing is invented.
+import { allRecords, tally, pct, addDays, dow, parse, ymd, EPS } from '../logic.js';
+
+export const KINDS = [
+  ['journey', 'Journey'],
+  ['milestone', 'Milestone'],
+  ['day', 'Today'],
+  ['practice', 'Daily Practice'],
+  ['words', 'Words'],
+  ['naam', 'Subject'],
+  ['chart', 'Chart'],
+  ['rhythm', 'Weekly Rhythm'],
+  ['year', 'Year'],
+];
+
+export const METRIC_TITLES = {
+  lifetime: 'Lifetime Classes',
+  daysChanted: 'Days Attended',
+  dailyAverage: 'Daily Average',
+  bestDay: 'Best Day',
+  dayCount: "Day's Classes",
+  dayGoal: 'Target Progress',
+  currentStreak: 'Current Streak',
+  bestStreak: 'Best Streak',
+  recentDays: 'Last 4 Weeks',
+  yearDays: 'Days in 12 Months',
+  yearTotal: 'Classes in 12 Months',
+  rangeTotal: 'Total Classes',
+  rangeAverage: 'Average per Day',
+  rangeDays: 'Days Attended',
+};
+
+export const KIND_METRICS = {
+  journey: ['lifetime', 'daysChanted', 'dailyAverage', 'bestDay'],
+  milestone: ['lifetime', 'daysChanted', 'currentStreak', 'bestStreak', 'dailyAverage', 'bestDay', 'dayCount'],
+  day: ['dayCount', 'dayGoal'],
+  practice: ['currentStreak', 'recentDays', 'bestStreak', 'daysChanted'],
+  words: ['lifetime', 'daysChanted', 'currentStreak', 'dailyAverage', 'dayCount'],
+  naam: ['lifetime', 'daysChanted', 'dayCount'],
+  chart: ['rangeTotal', 'rangeAverage', 'rangeDays'],
+  rhythm: ['rangeAverage', 'rangeTotal', 'rangeDays'],
+  year: ['yearDays', 'yearTotal', 'lifetime'],
+};
+
+// Toggleable details, per template. `message` is off by default and never on Square.
+export const KIND_ELEMENTS = {
+  journey: ['message', 'chip', 'date', 'daysChanted', 'bestStreak', 'bestDay', 'dailyAverage', 'lifetime'],
+  milestone: ['message', 'chip', 'date', 'lifetime', 'bestStreak', 'daysChanted'],
+  day: ['message', 'chip', 'date', 'dayGoal', 'bestStreak', 'lifetime'],
+  practice: ['message', 'chip', 'date', 'bestStreak', 'daysChanted', 'lifetime'],
+  words: ['chip', 'date', 'lifetime', 'bestStreak'],
+  naam: ['message', 'date', 'lifetime', 'daysChanted'],
+  chart: ['message', 'chip', 'date', 'dailyAverage', 'daysChanted', 'bestDay'],
+  rhythm: ['message', 'chip', 'date', 'dailyAverage', 'daysChanted', 'bestDay'],
+  year: ['message', 'chip', 'date', 'lifetime', 'bestStreak'],
+};
+
+export const ELEMENT_TITLES = {
+  message: 'Message',
+  chip: 'Subject chip',
+  date: 'Date',
+  lifetime: 'Lifetime classes',
+  daysChanted: 'Days attended',
+  currentStreak: 'Current streak',
+  bestStreak: 'Best streak',
+  dailyAverage: 'Daily average',
+  bestDay: 'Best day',
+  dayGoal: 'Target progress',
+};
+
+export const RANGES = [
+  ['7', 'Last 7 days'],
+  ['28', 'Last 4 weeks'],
+  ['90', 'Last 90 days'],
+  ['all', 'All records'],
+  ['custom', 'Custom range'],
+];
+
+// Six lines, in the cadence of the reference set, written for attendance.
+export const QUOTES = [
+  'Showing up, again and again, is its own kind of devotion.',
+  'The register turns, the habit settles, and the term remembers.',
+  'Small, daily and honest: that is how attendance grows.',
+  'Begin with one class. The rest follows.',
+  'Wherever the timetable puts you, be there.',
+  'Every class attended is a quiet step closer.',
+];
+
+const MESSAGES = {
+  journey: ['Every class brings me a step closer.', 'Begin with one. The rest follows.'],
+  milestone: ['One habit, again and again, with care.', 'Begin with one. The rest follows.'],
+  day: ["Today, I made time for class.", 'A few ordinary hours can change a whole term.'],
+  dayPast: ['That day, I made time for class.', 'A few ordinary hours can change a whole term.'],
+  practice: ['A little every day becomes a way of life.', 'One day at a time is all it takes.'],
+  naam: ['Show up with me today.', 'Wherever the timetable puts you, be there.'],
+  chart: ['Small steps, taken daily.', 'Consistency is a quiet kind of devotion.'],
+  rhythm: ['A rhythm becomes a refuge.', 'Find your hour, and return to it.'],
+  year: ['Showing up is the whole practice.', 'One term, one day at a time.'],
+};
+
+export const EYEBROWS = {
+  journey: 'My attendance journey',
+  milestone: 'An attendance milestone',
+  day: "Today's classes",
+  dayPast: 'A day of classes',
+  practice: 'Daily practice',
+  words: 'On showing up',
+  naam: 'The subject I show up for',
+  rhythm: 'My weekly rhythm',
+  year: 'The last 12 months',
+};
+
+const fmt = (v) => (v == null || !Number.isFinite(v) ? null : v.toLocaleString('en-IN'));
+const one = (v) => (v == null || !Number.isFinite(v) ? null : v.toLocaleString('en-IN', { maximumFractionDigits: 1, minimumFractionDigits: 1 }));
+
+export const dateText = (d) => (d ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(parse(d)).toUpperCase() : '');
+const monthYear = (d) => (d ? new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' }).format(parse(d)) : '');
+
+export function newStudio(today) {
+  return {
+    kind: 'journey',
+    style: 'colorful',
+    format: 'story',
+    accent: 'theme',
+    name: '',
+    hidden: ['message'],
+    metrics: {},
+    chart: 'daily',
+    quote: 0,
+    cards: Object.fromEntries(KINDS.map(([id]) => [id, { until: today, range: '28', start: addDays(today, -27), trend: 'daily' }])),
+  };
+}
+
+function days(until, len, logged) {
+  return Array.from({ length: len }, (_, i) => {
+    const d = addDays(until, i - len + 1);
+    return logged.get(d) || { date: d, a: 0, c: 0, p: null };
+  });
+}
+
+export function snapshot(state, subs, studio, kind) {
+  const card = studio.cards[kind] || studio.cards.journey;
+  const until = card.until;
+  const scope = kind === 'year' ? state.subjects : subs;
+  const rows = allRecords(state, scope).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.date <= until);
+
+  const byDate = new Map();
+  const bySubject = new Map();
+  for (const r of rows) {
+    if (!byDate.has(r.date)) byDate.set(r.date, []);
+    byDate.get(r.date).push(r);
+    if (!bySubject.has(r.subjectId)) bySubject.set(r.subjectId, []);
+    bySubject.get(r.subjectId).push(r);
+  }
+
+  const dailies = [...byDate]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, list]) => {
+      const t = tally(list);
+      return { date, a: t.attended, c: t.conducted, p: pct(t.attended, t.conducted) };
+    })
+    .filter((d) => d.c);
+
+  const logged = new Map(dailies.map((d) => [d.date, d]));
+  const sum = (list) => {
+    let a = 0, c = 0;
+    for (const v of list) { a += v.a; c += v.c; }
+    return { a, c, p: pct(a, c) };
+  };
+
+  const first = dailies[0]?.date || until;
+  const rangeMode = kind === 'chart' || kind === 'rhythm';
+  const start = rangeMode
+    ? card.range === 'all'
+      ? first
+      : card.range === 'custom'
+        ? (card.start <= until ? card.start : until)
+        : addDays(until, 1 - Number(card.range))
+    : first;
+  const eligible = dailies.filter((d) => d.date >= start);
+  const current = sum(eligible);
+  const lifetime = sum(dailies);
+
+  let run = 0, bestRun = 0, bestDay = 0, bestDayDate = null;
+  for (const d of dailies) {
+    run = d.a === d.c ? run + 1 : 0;
+    if (run > bestRun) bestRun = run;
+    if (d.a > bestDay) { bestDay = d.a; bestDayDate = d.date; }
+  }
+
+  const practice = days(until, 28, logged);
+  const weeks = [];
+  const weeksCount = Math.min(16, Math.max(1, Math.ceil(dailies.length / 7)));
+  for (let i = weeksCount - 1; i >= 0; i--) {
+    const end = addDays(until, -7 * i);
+    const list = dailies.filter((d) => d.date > addDays(end, -7) && d.date <= end);
+    weeks.push({ value: list.length ? sum(list).a : 0 });
+  }
+
+  const months = [];
+  const monthIndex = new Map();
+  const right = parse(until);
+  for (let n = 11; n >= 0; n--) {
+    const d = new Date(right.getFullYear(), right.getMonth() - n, 1);
+    const key = ymd(d).slice(0, 7);
+    monthIndex.set(key, months.length);
+    months.push({ label: new Intl.DateTimeFormat('en-GB', { month: 'short' }).format(d), date: key, a: 0, c: 0, days: 0 });
+  }
+  for (const d of dailies) {
+    const m = months[monthIndex.get(d.date.slice(0, 7))];
+    if (m) { m.a += d.a; m.c += d.c; m.days += 1; }
+  }
+
+  const weekdays = Array.from({ length: 7 }, (_, i) => {
+    const list = eligible.filter((d) => dow(d.date) === i);
+    const total = list.reduce((s, d) => s + d.a, 0);
+    return {
+      label: ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
+      value: list.length ? total / list.length : 0,
+      hot: false,
+    };
+  });
+  if (weekdays.some((d) => d.value > 0)) {
+    const top = weekdays.reduce((a, b) => (b.value > a.value ? b : a));
+    top.hot = true;
+  }
+
+  const target = Number.isFinite(state.target) ? state.target : null;
+  const todayRow = logged.get(until) || { a: 0, c: 0 };
+  const dayIsToday = until === ymd(new Date());
+
+  // the subject the reader shows up for: most classes attended
+  const subjectRows = [...bySubject.entries()]
+    .map(([id, list]) => {
+      const t = tally(list.filter((r) => r.date >= start));
+      return { id, a: t.attended, c: t.conducted };
+    })
+    .filter((s) => s.c)
+    .sort((a, b) => b.a - a.a);
+  const topSubject = (state.subjects.find((s) => s.id === subjectRows[0]?.id) || {}).name || '';
+
+  const chartSeries = (() => {
+    let ra = 0, rc = 0;
+    return eligible.map((d) => {
+      ra += d.a; rc += d.c;
+      return card.trend === 'total' ? (pct(ra, rc) || 0) / 100 : (d.p || 0) / 100;
+    });
+  })();
+
+  const value = {
+    lifetime: lifetime.c ? fmt(lifetime.a) : null,
+    daysChanted: dailies.length ? fmt(dailies.length) : null,
+    dailyAverage: eligible.length ? one(current.a / eligible.length) : null,
+    bestDay: dailies.length ? fmt(bestDay) : null,
+    dayCount: todayRow.c ? fmt(todayRow.a) : null,
+    dayGoal: target != null ? Math.min(99, Math.round(((todayRow.p || 0) / target) * 100)) + '%' : null,
+    currentStreak: dailies.length ? fmt(run) : null,
+    bestStreak: dailies.length ? fmt(bestRun) : null,
+    recentDays: practice.some((d) => d.a) ? fmt(practice.filter((d) => d.a).length) : null,
+    yearDays: months.some((m) => m.days) ? fmt(months.reduce((s, m) => s + m.days, 0)) : null,
+    yearTotal: months.some((m) => m.c) ? fmt(months.reduce((s, m) => s + m.a, 0)) : null,
+    rangeTotal: eligible.length ? fmt(current.a) : null,
+    rangeAverage: eligible.length ? one(current.a / eligible.length) : null,
+    rangeDays: eligible.length ? fmt(eligible.length) : null,
+  };
+
+  const rangeLabel = rangeMode
+    ? card.range === 'all' ? 'All records'
+      : card.range === 'custom' ? `${dateText(card.start)} to ${dateText(until)}`
+        : card.range === '28' ? 'Last 4 weeks' : card.range === '7' ? 'Last 7 days' : 'Last 90 days'
+    : '';
+
+  const captions = {
+    lifetime: lifetime.a ? `${fmt(lifetime.a)} classes so far` : '',
+    daysChanted: `${fmt(dailies.length)} days of showing up`,
+    dailyAverage: `${one(current.a / Math.max(1, eligible.length))} a day, on average`,
+    bestDay: bestDayDate ? `${fmt(bestDay)} on my best day, ${dateText(bestDayDate)}` : '',
+    dayCount: dayIsToday ? `${fmt(todayRow.a)} today` : `${fmt(todayRow.a)} on ${dateText(until)}`,
+    dayGoal: target != null ? `of the ${target}% target${dayIsToday ? ' today' : ' on ' + dateText(until)}` : '',
+    currentStreak: 'days in a row',
+    bestStreak: 'days in a row, my longest streak',
+    recentDays: 'days of classes in the last 4 weeks',
+    yearDays: 'days of classes in the last 12 months',
+    yearTotal: `${fmt(months.reduce((s, m) => s + m.a, 0))} in the last 12 months`,
+    rangeTotal: `${fmt(current.a)} · ${rangeLabel}`,
+    rangeAverage: `${one(current.a / Math.max(1, eligible.length))} a day · ${rangeLabel}`,
+    rangeDays: `of ${fmt(eligible.length)} days with classes · ${rangeLabel}`,
+  };
+
+  const show = (el) => !(studio.hidden || []).includes(el);
+  const stats = KIND_ELEMENTS[kind]
+    .filter((el) => !['message', 'date', 'chip'].includes(el))
+    .filter((el) => show(el === 'lifetime' ? 'daysChanted' : el) && value[el] != null)
+    .slice(0, 4)
+    .map((el) => ({ label: METRIC_TITLES[el], value: value[el] }));
+
+  const mainMetric = studio.metrics[kind] || KIND_METRICS[kind][0];
+  const message = show('message') && kind !== 'words' && studio.format !== 'square' ? [QUOTES[studio.quote % QUOTES.length], ''] : null;
+
+  const eyebrow = kind === 'chart' ? (rangeLabel || 'Chart')
+    : kind === 'day' && !dayIsToday ? EYEBROWS.dayPast
+      : EYEBROWS[kind];
+
+  const visual = (() => {
+    if (kind === 'journey') return { type: 'mandala', weeks, aspect: 1, maxH: studio.format === 'story' ? 200 : 130 };
+    if (kind === 'day') {
+      const progress = target != null ? Math.min(1, (todayRow.p || 0) / target) : 1;
+      return { type: 'ring', aspect: 1, maxH: 240, progress, centre: { value: value[mainMetric] || fmt(todayRow.a) || '0', caption: captions[mainMetric] || `${fmt(todayRow.a)} today` } };
+    }
+    if (kind === 'practice') return { type: 'pills', aspect: 5.5, maxH: 58, values: practice.map((d) => (d.c ? d.a / Math.max(1, d.c) : 0)) };
+    if (kind === 'naam') {
+      const sub = subjectRows[0];
+      const subPct = sub && sub.c ? Math.round((sub.a / sub.c) * 100) : null;
+      return {
+        type: 'ring',
+        aspect: 1,
+        maxH: 168,
+        progress: target != null && subPct != null ? Math.min(1, subPct / target) : 1,
+        centre: { value: subPct != null ? subPct + '%' : '—', caption: target != null ? `of the ${target}% target` : 'attendance' },
+      };
+    }
+    if (kind === 'chart') return card.trend === 'total' ? { type: 'line', aspect: 2.1, maxH: 160, values: chartSeries } : { type: 'pills', aspect: 2.1, maxH: 160, values: chartSeries };
+    if (kind === 'rhythm') return { type: 'weekday', aspect: 2, maxH: 160, days: weekdays };
+    if (kind === 'year') return { type: 'strands', aspect: 1.65, maxH: 190, months: months.map((m) => ({ label: m.label, value: m.a })) };
+    return null;
+  })();
+
+  const heroValue = value[mainMetric];
+  const giant = kind === 'milestone';
+  const hero = kind === 'day' ? { value: null, caption: '' } : {
+    value: heroValue || (kind === 'milestone' && mainMetric === 'lifetime' ? '0' : '—'),
+    caption: kind === 'milestone' && mainMetric === 'lifetime' ? 'classes attended' : (captions[mainMetric] || ''),
+    weight: kind === 'milestone' ? 200 : kind === 'practice' ? 200 : 300,
+    gradient: kind === 'milestone' || kind === 'practice',
+    giant,
+  };
+
+  return {
+    kind,
+    eyebrow,
+    date: show('date') ? dateText(until) : '',
+    name: studio.name || '',
+    hero,
+    visual,
+    message: message ? { headline: message[0], subline: message[1] } : null,
+    stats,
+    chip: show('chip') && topSubject ? topSubject : null,
+    tablet: studio.metrics.naam && kind === 'naam' ? null : topSubject,
+    quote: kind === 'words' && !studio.metrics.words ? { text: QUOTES[studio.quote % QUOTES.length] } : null,
+    figure: kind === 'naam' && show('daysChanted') && lifetime.a ? { value: fmt(lifetime.a), caption: 'classes attended' } : null,
+    footer: [[{ text: 'Tracked with' }], [{ text: 'SmartAttend', bold: true }]],
+    sampleData: state.sampleData === true,
+    mainMetric,
+  };
+}
