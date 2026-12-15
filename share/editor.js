@@ -15,6 +15,7 @@ const ICONS = {
   dailyAverage: svg('<path d="M4 4v16h16M8 16v-3m4 3V9m4 7V6"/>', 19.5, 1.95),
   number: svg('<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>', 19.5, 1.95),
   words: svg('<path d="M4 6h13M4 12h16M4 18h9"/>', 19.5, 1.95),
+  message: svg('<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-5 4z"/><path d="M8 8.5h8M8 11.5h5"/>', 19.5, 1.95),
   chevrons: svg('<path d="m7 10 5-5 5 5m-10 4 5 5 5-5"/>', 13),
   date: svg('<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16"/>', 19.5, 1.95),
   close: svg('<path d="m6 6 12 12M18 6 6 18"/>', 19),
@@ -31,7 +32,7 @@ const dateLabel = (date) => {
   return `${Number(day)} ${MONTH_SHORT[Number(month) - 1]} ${year}`;
 };
 
-const TOGGLES = ['chip', 'date', 'daysChanted', 'bestStreak', 'dailyAverage'];
+const TOGGLES = ['message', 'chip', 'date', 'daysChanted', 'bestStreak', 'dailyAverage'];
 
 const STYLES = [
   ['colorful', 'Colorful'],
@@ -300,7 +301,7 @@ export function openJourney({ state, subjects, today }) {
     const elements = KIND_ELEMENTS[kind];
     $('[data-rows]').innerHTML = TOGGLES.map((el) => {
       const on = !studio.hidden.includes(el);
-      const blocked = !elements.includes(el) && !(el === 'daysChanted' && elements.includes('lifetime'));
+      const blocked = (!elements.includes(el) && !(el === 'daysChanted' && elements.includes('lifetime'))) || (el === 'message' && studio.format === 'square');
       return `<label class="nj-row${blocked ? ' is-blocked' : ''}"><span>${ICONS[el]}${esc(ELEMENT_TITLES[el])}</span>
         <input type="checkbox" data-toggle="${el}" ${on && !blocked ? 'checked' : ''} ${blocked ? 'disabled' : ''}>
         <i class="nj-switch" aria-hidden="true"></i></label>`;
