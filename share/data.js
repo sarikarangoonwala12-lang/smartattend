@@ -15,20 +15,20 @@ export const KINDS = [
 ];
 
 export const METRIC_TITLES = {
-  lifetime: 'Lifetime Classes',
-  daysChanted: 'Days Attended',
-  dailyAverage: 'Daily Average',
-  bestDay: 'Best Day',
-  dayCount: "Day's Classes",
+    lifetime: lifetime.a ? `${unit(lifetime.a, 'class', 'classes')} so far` : '',
+    daysChanted: `${unit(dailies.length, 'day', 'days')} of showing up`,
+    dailyAverage: 'a day, on average',
+    bestDay: bestDayDate ? `on my best day, ${dateText(bestDayDate)}` : '',
+    dayCount: dayIsToday ? 'today' : `on ${dateText(until)}`,
   dayGoal: 'Target Progress',
-  currentStreak: 'Current Streak',
+    currentStreak: `${unit(run, 'day', 'days')} in a row`,
   bestStreak: 'Best Streak',
-  recentDays: 'Last 4 Weeks',
-  yearDays: 'Days in 12 Months',
-  yearTotal: 'Classes in 12 Months',
+    recentDays: `${unit(practice.filter((d) => d.a).length, 'day', 'days')} of classes in the last 4 weeks`,
+    yearDays: `${unit(months.reduce((sum, m) => sum + m.days, 0), 'day', 'days')} of classes in the last 12 months`,
+    yearTotal: 'in the last 12 months',
   rangeTotal: 'Total Classes',
   rangeAverage: 'Average per Day',
-  rangeDays: 'Days Attended',
+    rangeDays: `days with classes · ${rangeLabel}`,
 };
 
 // A stat that reads 1 gets a singular label: "1 Day attended", not "1 Days attended".
@@ -343,7 +343,7 @@ export function snapshot(state, subs, studio, kind) {
   const giant = kind === 'milestone';
   const hero = kind === 'day' ? { value: null, caption: '' } : {
     value: heroValue || (kind === 'milestone' && mainMetric === 'lifetime' ? '0' : '—'),
-    caption: kind === 'milestone' && mainMetric === 'lifetime' ? `${unit(lifetime.a, 'class', 'classes')} attended` : (captions[mainMetric] || ''),
+    caption: kind === 'milestone' && mainMetric === 'lifetime' ? `${lifetime.a === 1 ? 'class' : 'classes'} attended` : (captions[mainMetric] || ''),
     weight: kind === 'milestone' ? 200 : kind === 'practice' ? 200 : 300,
     gradient: kind === 'milestone' || kind === 'practice',
     giant,
@@ -361,7 +361,7 @@ export function snapshot(state, subs, studio, kind) {
     chip: show('chip') && topSubject ? topSubject : null,
     tablet: studio.metrics.naam && kind === 'naam' ? null : topSubject,
     quote: kind === 'words' && !studio.metrics.words ? { text: QUOTES[studio.quote % QUOTES.length] } : null,
-    figure: kind === 'naam' && show('daysChanted') && lifetime.a ? { value: fmt(lifetime.a), caption: `${unit(lifetime.a, 'class', 'classes')} attended` } : null,
+    figure: kind === 'naam' && show('daysChanted') && lifetime.a ? { value: fmt(lifetime.a), caption: `${lifetime.a === 1 ? 'class' : 'classes'} attended` } : null,
     footer: [[{ text: 'Tracked with' }], [{ text: 'SmartAttend', bold: true }]],
     sampleData: state.sampleData === true,
     mainMetric,
