@@ -87,6 +87,16 @@ export const QUOTES = [
   'Every class attended is a quiet step closer.',
 ];
 
+// The quiet second line under each quote, in the reference's cadence.
+export const SUBLINES = [
+  'Then one more, until it is simply what you do.',
+  'The habit does the rest.',
+  'Nothing louder than turning up.',
+  'Then one term. Then the year.',
+  'The room is where it counts.',
+  'Small steps, kept daily.',
+];
+
 export const EYEBROWS = {
   journey: 'My attendance journey',
   milestone: 'An attendance milestone',
@@ -285,7 +295,9 @@ export function snapshot(state, subs, studio, kind) {
     .map((el) => ({ label: METRIC_TITLES[el], value: value[el] }));
 
   const mainMetric = studio.metrics[kind] || KIND_METRICS[kind][0];
-  const message = show('message') && kind !== 'words' && studio.format !== 'square' ? [QUOTES[studio.quote % QUOTES.length], ''] : null;
+  const message = show('message') && kind !== 'words' && studio.format !== 'square'
+    ? [QUOTES[studio.quote % QUOTES.length], SUBLINES[studio.quote % SUBLINES.length]]
+    : null;
 
   const eyebrow = kind === 'chart' ? (rangeLabel || 'Chart')
     : kind === 'day' && !dayIsToday ? EYEBROWS.dayPast
