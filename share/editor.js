@@ -4,19 +4,19 @@ import { KINDS, KIND_METRICS, KIND_ELEMENTS, ELEMENT_TITLES, METRIC_TITLES, QUOT
 import { FORMATS, paintCard, exportCard } from './art.js';
 import { ACCENTS, accentHex, paletteFor } from './palette.js';
 
-const svg = (body, size = 19) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const svg = (body, size = 19, stroke = 2.4) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 const ICONS = {
   shuffle: svg('<path d="M3 7h3c4.5 0 5.5 10 10 10h5m-4-4 4 4-4 4M3 17h3c4.5 0 5.5-10 10-10h5m-4-4 4 4-4 4"/>', 15),
   name: svg('<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>', 16),
-  chip: svg('<path d="M5 5h8l6 6-8 8-6-6z"/><circle cx="9" cy="9" r="1"/>', 16),
-  daysChanted: svg('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4"/>', 16),
-  bestStreak: svg('<path d="M12 3c1 5 5 6 5 11a5 5 0 0 1-10 0c0-3 2-5 3-6 0 3 2 3 2 0z"/>', 16),
-  dailyAverage: svg('<path d="M4 4v16h16M8 16v-3m4 3V9m4 7V6"/>', 16),
-  number: svg('<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>', 16),
-  words: svg('<path d="M4 6h13M4 12h16M4 18h9"/>', 16),
+  chip: svg('<path d="M5 5h8l6 6-8 8-6-6z"/><circle cx="9" cy="9" r="1"/>', 18, 2.1),
+  daysChanted: svg('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4"/>', 18, 2.1),
+  bestStreak: svg('<path d="M12 3c1 5 5 6 5 11a5 5 0 0 1-10 0c0-3 2-5 3-6 0 3 2 3 2 0z"/>', 18, 2.1),
+  dailyAverage: svg('<path d="M4 4v16h16M8 16v-3m4 3V9m4 7V6"/>', 18, 2.1),
+  number: svg('<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>', 18, 2.1),
+  words: svg('<path d="M4 6h13M4 12h16M4 18h9"/>', 18, 2.1),
   chevrons: svg('<path d="m7 10 5-5 5 5m-10 4 5 5 5-5"/>', 13),
-  date: svg('<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16"/>', 16),
+  date: svg('<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16"/>', 18, 2.1),
   close: svg('<path d="m6 6 12 12M18 6 6 18"/>', 19),
   save: svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>', 17),
   share: svg('<path d="M12 15V4m-4 4 4-4 4 4m-10 4v7h12v-7"/>', 17),
@@ -116,7 +116,7 @@ export function openJourney({ state, subjects, today }) {
         <section class="nj-group">
           <h3>Size</h3>
           <div class="nj-tiles nj-sizes">
-            ${Object.entries(FORMATS).map(([id, f]) => `<button type="button" data-format="${id}" aria-pressed="${id === studio.format}" aria-label="${esc(f.label)} ${f.ratio}" title="${esc(f.label)}"><i class="nj-size-mark" aria-hidden="true" style="aspect-ratio:${f.w}/${f.h}"></i><span class="nj-size-copy"><em>${f.label}</em><small>${f.ratio}</small></span></button>`).join('')}
+            ${Object.entries(FORMATS).map(([id, f]) => `<button type="button" data-format="${id}" aria-pressed="${id === studio.format}" aria-label="${esc(f.label)} ${f.ratio}" title="${esc(f.label)}"><span class="nj-size-slot"><i class="nj-size-mark" aria-hidden="true" style="aspect-ratio:${f.w}/${f.h}"></i></span><span class="nj-size-copy"><em>${f.label}</em><small>${f.ratio}</small></span></button>`).join('')}
           </div>
         </section>
 
