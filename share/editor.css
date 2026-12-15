@@ -92,6 +92,15 @@
   background: none; border: 0; border-radius: 0;
   color: #fff; font: inherit; cursor: pointer;
 }
+/* one rounded border wraps the swatch and its name together, like the reference:
+   faint while unselected, bright white when chosen */
+.nj-styles button {
+  padding: 7px 7px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  transition: border-color 0.2s ease;
+}
+.nj-styles button[aria-pressed="true"] { border-color: #ffffff; }
 /* selection reads by weight, not by an outline: the chosen swatch stays at full strength, the rest recede */
 .nj-styles button .nj-swatch { opacity: 0.45; transition: opacity 0.2s ease; }
 .nj-styles button em { color: rgba(255, 255, 255, 0.55); transition: color 0.2s ease; }
