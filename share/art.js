@@ -685,7 +685,8 @@ export function paintCard(ctx, card, opts = {}) {
       ry += visH;
     }
     if (side && sideMaxW) {
-      const sideH = Math.min(sideMaxW, Math.max(60, avail - statsBlockH - msgBlockH));
+      // the side figure never grows past the hero row, or it runs down into the stats panel
+      const sideH = Math.min(sideMaxW, rowH, Math.max(60, avail - statsBlockH - msgBlockH));
       side.draw(left + cw - sideMaxW, rowTop + Math.max(0, (rowH - sideH) / 2), sideMaxW, sideH);
     }
     if (content && blocks.message && showMessage) {
