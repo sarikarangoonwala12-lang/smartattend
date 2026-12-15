@@ -161,22 +161,118 @@ export function openJourney({ state, subjects, today }) {
   const $ = (sel, root = dlg) => root.querySelector(sel);
   const $$ = (sel, root = dlg) => [...root.querySelectorAll(sel)];
 
-  function paintPreviews() {
-    const base = 168;
-    const f = FORMATS[studio.format];
-    const ratio = f.h / f.w;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    $$('[data-canvas]').forEach((canvas) => {
-      const kind = canvas.dataset.canvas;
-      const w = base, h = Math.round(base * ratio);
-      canvas.style.width = w + 'px';
-      canvas.style.height = h + 'px';
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      const ctx = canvas.getContext('2d');
-      paintCard(ctx, cardFor(kind), { pixelScale: dpr * (w / f.w), scale: 1 });
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const previewCards = new Map();
+  let previewQueue = 0;
+  let activeSpring;
+
+  function stopSpring() {
+    if (!activeSpring) return;
+    const { animations, overlays } = activeSpring;
+    activeSpring = null;
+    animations.forEach((animation) => animation.cancel());
+    overlays.forEach((overlay) => overlay.remove());
+  }
+
+  function ringSweep(bounds, f) {
+    const cx = bounds.x + bounds.width / 2;
+    const cy = bounds.y + bounds.height / 2;
+    const r = Math.hypot(f.w, f.h);
+    const point = (x, y) => `${(100 * x / f.w).toFixed(3)}% ${(100 * y / f.h).toFixed(3)}%`;
+    return Array.from({ length: 9 }, (_, i) => {
+      const amount = i / 8;
+      const points = [point(cx, cy)];
+      for (let s = 0; s <= 48; s++) {
+        const angle = -Math.PI / 2 + 2 * Math.PI * amount * s / 48;
+        points.push(point(cx + r * Math.cos(angle), cy + r * Math.sin(angle)));
+      }
+      return { clipPath: `polygon(${points.join(',')})`, offset: amount };
     });
   }
+
+  function paintPreviews({ motion = false, colour = false } = {}) {
+    stopSpring();
+    cancelAnimationFrame(previewQueue);
+    const f = FORMATS[studio.format];
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = 168, h = Math.round(w * f.h / f.w);
+    const paint = (canvas, card, layer) => {
+      if (canvas.width !== Math.round(w * dpr)) canvas.width = Math.round(w * dpr);
+      if (canvas.height !== Math.round(h * dpr)) canvas.height = Math.round(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      return paintCard(canvas.getContext('2d'), card, { pixelScale: dpr * w / f.w, layer });
+    };
+    const canvases = $$('[data-canvas]');
+    const canvas = canvases.find((item) => item.dataset.canvas === studio.kind);
+    const previousCard = previewCards.get(studio.kind);
+    const card = cardFor(studio.kind);
+    previewCards.set(studio.kind, card);
+    if (!motion || reducedMotion.matches || !canvas.animate) {
+      paint(canvas, card);
+    } else {
+      const overlays = [], animations = [];
+      const frame = canvas.parentElement;
+      const overlay = (layer, value = card) => {
+        const element = document.createElement('canvas');
+        element.className = 'nj-preview-layer';
+        element.setAttribute('aria-hidden', 'true');
+        frame.append(element);
+        overlays.push(element);
+        return { element, bounds: paint(element, value, layer) };
+      };
+      paint(canvas, card, 'shell');
+      if (colour && previousCard?.format === card.format) {
+        const { element } = overlay('shell', previousCard);
+        animations.push(element.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'both' }));
+      }
+      const graphic = card.data.visual && card.data.visual.type !== 'mandala' ? overlay('visual') : null;
+      const { element: body } = overlay('content');
+      animations.push(body.animate([
+        { transform: 'scale(.96)', opacity: 0, offset: 0, easing: 'cubic-bezier(.18,.75,.22,1)' },
+        { transform: 'scale(1.016)', opacity: 1, offset: .40, easing: 'ease-out' },
+        { transform: 'scale(.998)', opacity: 1, offset: .67, easing: 'ease-out' },
+        { transform: 'scale(1)', opacity: 1, offset: .82 },
+        { transform: 'scale(1)', opacity: 1, offset: 1 },
+      ], { duration: 230, fill: 'both' }));
+      if (graphic?.bounds) {
+        const { bounds, element } = graphic;
+        const b = 100 - 100 * (bounds.y + bounds.height) / f.h;
+        const t = 100 * bounds.y / f.h;
+        const keys = card.data.visual.type === 'ring' ? ringSweep(bounds, f) : [
+          { clipPath: `inset(${100 - b}% 0 ${b}% 0)` },
+          { clipPath: `inset(${Math.max(0, t - 3)}% 0 0 0)` },
+        ];
+        animations.push(element.animate(keys, { delay: 183, duration: 77, easing: 'cubic-bezier(.18,.7,.3,1)', fill: 'both' }));
+      }
+      const spring = { animations, overlays, finish() { paint(canvas, card); stopSpring(); } };
+      activeSpring = spring;
+      Promise.all(animations.map((animation) => animation.finished)).then(() => {
+        if (activeSpring === spring) spring.finish();
+      }).catch(() => {});
+    }
+    const rest = canvases.filter((el) => el !== canvas);
+    const drawNext = () => {
+      if (!dlg.isConnected) return;
+      for (let i = 0; i < 2 && rest.length; i++) {
+        const item = rest.shift();
+        const data = cardFor(item.dataset.canvas);
+        previewCards.set(item.dataset.canvas, data);
+        paint(item, data);
+      }
+      if (rest.length) previewQueue = requestAnimationFrame(drawNext);
+    };
+    if (motion) previewQueue = requestAnimationFrame(drawNext);
+    else while (rest.length) {
+      const item = rest.shift();
+      const data = cardFor(item.dataset.canvas);
+      previewCards.set(item.dataset.canvas, data);
+      paint(item, data);
+    }
+  }
+
+  const onMotionPreference = (event) => { if (event.matches) activeSpring?.finish(); };
+  reducedMotion.addEventListener('change', onMotionPreference);
 
   function renderRows() {
     const kind = studio.kind;
@@ -204,7 +300,7 @@ export function openJourney({ state, subjects, today }) {
     $('[data-name-count]').textContent = `${studio.name.length}/30`;
   }
 
-  function refresh({ previews = true } = {}) {
+  function refresh({ previews = true, motion = false, colour = false } = {}) {
     $$('[data-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === studio.style)));
     $$('[data-format]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.format === studio.format)));
     $$('[data-accent]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.accent === studio.accent)));
@@ -215,7 +311,7 @@ export function openJourney({ state, subjects, today }) {
     $('.nj-current').textContent = name;
     renderRows();
     renderSelectors();
-    if (previews) paintPreviews();
+    if (previews) paintPreviews({ motion, colour });
   }
 
   function select(kind, { scroll = true } = {}) {
@@ -257,7 +353,7 @@ export function openJourney({ state, subjects, today }) {
     if (t.dataset.command === 'next-quote') { studio.quote = (studio.quote + 1 + Math.floor(Math.random() * (QUOTES.length - 1))) % QUOTES.length;
       if (studio.kind === 'words') delete studio.metrics.words;
       else studio.hidden = studio.hidden.filter((x) => x !== 'message');
-      refresh(); return; }
+      refresh({ motion: true }); return; }
     if (t.dataset.command === 'save') {
       try { await download(studio.kind); toast('Saved'); } catch (err) { toast("The card couldn't be prepared."); }
       return;
@@ -275,10 +371,10 @@ export function openJourney({ state, subjects, today }) {
       } catch (err) { toast('Sharing is not available here.'); }
       return;
     }
-    if (t.dataset.style) { studio.style = t.dataset.style; refresh(); return; }
-    if (t.dataset.format) { studio.format = t.dataset.format; if (studio.format === 'square') studio.hidden = [...new Set([...studio.hidden, 'message'])]; refresh(); return; }
-    if (t.dataset.accent) { studio.accent = t.dataset.accent; refresh(); return; }
-    if (t.dataset.trend) { studio.cards[studio.kind].trend = t.dataset.trend; refresh(); return; }
+    if (t.dataset.style) { if (studio.style !== t.dataset.style) { studio.style = t.dataset.style; refresh({ motion: true, colour: true }); } return; }
+    if (t.dataset.format) { if (studio.format === t.dataset.format) return; studio.format = t.dataset.format; if (studio.format === 'square') studio.hidden = [...new Set([...studio.hidden, 'message'])]; refresh({ motion: true }); return; }
+    if (t.dataset.accent) { if (studio.accent !== t.dataset.accent) { studio.accent = t.dataset.accent; refresh({ motion: true, colour: true }); } return; }
+    if (t.dataset.trend) { studio.cards[studio.kind].trend = t.dataset.trend; refresh({ motion: true }); return; }
     if (t.dataset.kind) { select(t.dataset.kind, { scroll: false }); return; }
   });
 
@@ -287,19 +383,18 @@ export function openJourney({ state, subjects, today }) {
     if (el.dataset.toggle) {
       const el2 = el.dataset.toggle;
       studio.hidden = el.checked ? studio.hidden.filter((x) => x !== el2) : [...new Set([...studio.hidden, el2])];
-      refresh({ previews: false });
-      paintPreviews();
+      paintPreviews({ motion: true });
       return;
     }
-    if (el.dataset.field === 'metric') { studio.metrics[studio.kind] = el.value; refresh(); return; }
-    if (el.dataset.field === 'until') { studio.cards[studio.kind].until = el.value || today; refresh(); return; }
+    if (el.dataset.field === 'metric') { studio.metrics[studio.kind] = el.value; refresh({ motion: true }); return; }
+    if (el.dataset.field === 'until') { studio.cards[studio.kind].until = el.value || today; refresh({ motion: true }); return; }
   });
 
   dlg.addEventListener('input', (e) => {
     if (e.target.dataset.field === 'name') {
       studio.name = e.target.value.slice(0, 30);
       $('[data-name-count]').textContent = `${studio.name.length}/30`;
-      paintPreviews();
+      paintPreviews({ motion: true });
     }
   });
 
@@ -321,6 +416,9 @@ export function openJourney({ state, subjects, today }) {
   });
 
   dlg.addEventListener('close', () => {
+    stopSpring();
+    cancelAnimationFrame(previewQueue);
+    reducedMotion.removeEventListener('change', onMotionPreference);
     dlg.remove();
     if (previous && previous.focus) previous.focus();
   });

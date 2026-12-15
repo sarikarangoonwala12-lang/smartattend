@@ -257,7 +257,7 @@ function ornament(ctx, cx, y, pal, maxW = 150) {
 
 function naamChip(ctx, text, x, y, maxW, pal, scale) {
   const size = 14 * scale;
-  const f = font(size, SERIF, 400, true);
+  const f = font(size, SERIF, 400);
   const padX = 11 * scale, padY = 7 * scale, dot = 5 * scale, gap = 7 * scale;
   const lines = wrap(ctx, text, maxW - padX * 2 - dot - gap, f, 0, 2);
   const lineH = 19 * scale;
@@ -411,28 +411,30 @@ function mandala(ctx, cx, cy, side, weeks, pal) {
   ctx.restore();
 }
 
-function progressRing(ctx, cx, cy, size, progress, pal, centre) {
-  const r = size / 2;
-  glassDisc(ctx, cx, cy, r * 0.83, pal);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
-  ctx.strokeStyle = withAlphaHex(pal.ink, 0.12);
-  ctx.lineWidth = size * 0.035;
-  ctx.stroke();
-  const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-  g.addColorStop(0, cssColor(pal.accent));
-  g.addColorStop(1, cssColor(pal.accentEnd));
-  ctx.save();
-  ctx.shadowColor = cssColor(pal.accent);
-  ctx.shadowBlur = size * 0.08;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.86, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(progress, 0, 1));
-  ctx.strokeStyle = g;
-  ctx.lineWidth = size * 0.035;
-  ctx.lineCap = 'round';
-  ctx.stroke();
-  ctx.restore();
-  if (centre) {
+function progressRing(ctx, cx, cy, size, progress, pal, centre, layer) {
+  if (layer !== 'content') {
+    const r = size / 2;
+    glassDisc(ctx, cx, cy, r * 0.83, pal);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
+    ctx.strokeStyle = withAlphaHex(pal.ink, 0.12);
+    ctx.lineWidth = size * 0.035;
+    ctx.stroke();
+    const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    g.addColorStop(0, cssColor(pal.accent));
+    g.addColorStop(1, cssColor(pal.accentEnd));
+    ctx.save();
+    ctx.shadowColor = cssColor(pal.accent);
+    ctx.shadowBlur = size * 0.08;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.86, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(progress, 0, 1));
+    ctx.strokeStyle = g;
+    ctx.lineWidth = size * 0.035;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (centre && layer !== 'visual') {
     const vs = size * 0.2;
     drawText(ctx, centre.value, cx, cy - size * 0.025, { f: font(vs, SERIF, 300), color: pal.ink, align: 'center' });
     if (centre.caption) {
@@ -539,11 +541,16 @@ export function paintCard(ctx, card, opts = {}) {
   const pal = paletteFor(card.style, card.accent);
   const scale = opts.scale || 1;
   const px = opts.pixelScale || 1;
+  const layer = opts.layer;
+  let visualBounds = null;
+  const recordVisual = (x, y, width, height) => { visualBounds = { x, y, width, height }; };
+  const shell = !layer || layer === 'shell';
+  const content = !layer || layer === 'content';
 
   ctx.save();
   ctx.scale(px, px);
   ctx.clearRect(0, 0, w, h);
-  backdrop(ctx, w, h, pal, KIND_BLOBS[card.kind] != null ? KIND_BLOBS[card.kind] : 0);
+  if (shell) backdrop(ctx, w, h, pal, KIND_BLOBS[card.kind] != null ? KIND_BLOBS[card.kind] : 0);
 
   const left = m.lead, right = w - m.trail, cw = right - left;
   const d = card.data || {};
@@ -562,14 +569,16 @@ export function paintCard(ctx, card, opts = {}) {
     eyeFont = font(eyeSize, SANS, 700);
   }
   const eyeLines = wrap(ctx, eyeText, eyeMax, eyeFont, 1.8, 2);
-  drawText(ctx, eyeLines[0] || '', left, y + 10, { f: eyeFont, color: pal.inkSecondary, track: 1.8 });
-  if (eyeLines.length > 1) drawText(ctx, eyeLines[1], left, y + 10 + 13, { f: eyeFont, color: pal.inkSecondary, track: 1.8 });
-  if (d.date) drawText(ctx, d.date.toUpperCase(), right, y + 10, { f: dateF, color: pal.inkTertiary, align: 'right', track: 1.2 });
+  if (shell) {
+    drawText(ctx, eyeLines[0] || '', left, y + 10, { f: eyeFont, color: pal.inkSecondary, track: 1.8 });
+    if (eyeLines.length > 1) drawText(ctx, eyeLines[1], left, y + 10 + 13, { f: eyeFont, color: pal.inkSecondary, track: 1.8 });
+    if (d.date) drawText(ctx, d.date.toUpperCase(), right, y + 10, { f: dateF, color: pal.inkTertiary, align: 'right', track: 1.2 });
+  }
   y += 14 * Math.max(1, eyeLines.length);
 
   if (d.name) {
     y += 6;
-    drawText(ctx, d.name, left, y + 20, { f: font(23, SERIF, 400), color: pal.ink });
+    if (shell) drawText(ctx, d.name, left, y + 20, { f: font(23, SERIF, 400, true), color: pal.ink });
     y += 30;
   }
 
@@ -580,11 +589,16 @@ export function paintCard(ctx, card, opts = {}) {
   const bodyBottom = h - m.bottom - footerH - t.gap;
   const avail = bodyBottom - bodyTop;
 
+  if (layer === 'shell') {
+    footer(ctx, left, h - m.bottom - footerH, cw, pal, footerCopy, card.icon || null);
+    ctx.restore();
+    return;
+  }
+
   const centred = format === 'story' || card.kind === 'milestone' || card.kind === 'words' || card.kind === 'day' || card.kind === 'naam';
   const row = !centred;
 
-  const draw = (fn) => fn();
-  const blocks = buildBlocks(ctx, card, d, { pal, w: cw, t, scale, format });
+  const blocks = buildBlocks(ctx, card, d, { pal, w: cw, t, scale, format, layer, recordVisual, avail });
 
   if (row) {
     // hero on the left, caption and chip on the right, optional side figure
@@ -600,46 +614,49 @@ export function paintCard(ctx, card, opts = {}) {
     const chip = blocks.chip;
     const rowH = Math.max(heroH, capH + (chip ? chip.h + 6 : 0));
     let ry = bodyTop + Math.max(0, (avail - rowH - (blocks.stats ? blocks.stats.h + t.gap : 0) - (blocks.message ? blocks.message.h + t.gap : 0)) / 2);
-    if (d.hero.gradient) {
-      const grad = ctx.createLinearGradient(0, ry, 0, ry + heroH);
-      grad.addColorStop(0, cssColor(pal.ink));
-      grad.addColorStop(1, cssColor(pal.accent));
-      ctx.save();
-      ctx.font = fit.font;
-      ctx.fillStyle = grad;
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillText(d.hero.value, left, ry + heroH * 0.82);
-      ctx.restore();
-    } else {
-      drawText(ctx, d.hero.value, left, ry + heroH * 0.82, { f: fit.font, color: pal.ink });
-    }
-    let cy = ry + Math.max(0, (heroH - capH - (chip ? chip.h + 6 : 0)) / 2);
-    capLines.forEach((line, i) => {
-      drawText(ctx, line, left + heroMax + 10, cy + 12 * scale + i * 17 * scale, { f: font(13 * scale, SANS, 400), color: pal.inkSecondary });
-    });
-    if (chip) {
-      naamChip(ctx, d.chip, left + heroMax + 10, cy + capH + 6, Math.min(cw * 0.55, heroW - heroMax - 10), pal, scale);
+    if (content) {
+      if (d.hero.gradient) {
+        const grad = ctx.createLinearGradient(0, ry, 0, ry + heroH);
+        grad.addColorStop(0, cssColor(pal.ink));
+        grad.addColorStop(1, cssColor(pal.accent));
+        ctx.save();
+        ctx.font = fit.font;
+        ctx.fillStyle = grad;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(d.hero.value, left, ry + heroH * 0.82);
+        ctx.restore();
+      } else {
+        drawText(ctx, d.hero.value, left, ry + heroH * 0.82, { f: fit.font, color: pal.ink });
+      }
+      let cy = ry + Math.max(0, (heroH - capH - (chip ? chip.h + 6 : 0)) / 2);
+      capLines.forEach((line, i) => {
+        drawText(ctx, line, left + heroMax + 10, cy + 12 * scale + i * 17 * scale, { f: font(13 * scale, SANS, 400), color: pal.inkSecondary });
+      });
+      if (chip) {
+        naamChip(ctx, d.chip, left + heroMax + 10, cy + capH + 6, Math.min(cw * 0.55, heroW - heroMax - 10), pal, scale);
+      }
     }
     ry += rowH;
     if (side && sideW) side.draw(left + cw - sideW, bodyTop + Math.max(0, (avail - sideW) / 2), sideW);
-    if (blocks.message) {
+    if (content && blocks.message) {
       ry += t.gap;
       blocks.message.draw(left, ry);
       ry += blocks.message.h;
     }
-    if (blocks.stats) {
+    if (content && blocks.stats) {
       ry += t.gap;
       statsPanel(ctx, d.stats, left, ry, cw, pal, scale, t);
     }
   } else {
     // centred stack with a simple drop-and-shrink composer
     const stack = [];
-    const push = (b, priority) => { if (b) stack.push({ ...b, priority }); };
+    const push = (b, priority) => { if (b) stack.push({ ...b, priority, visual: b === blocks.visual }); };
     push(blocks.chip, 5);
     push(blocks.hero, 9);
+    if (card.kind !== 'day') push(blocks.message, 3);
     push(blocks.ornament, 4);
-    push(blocks.visual, 1);
-    push(blocks.message, 3);
+    push(blocks.visual, card.kind === 'day' ? 9 : 1);
+    if (card.kind === 'day') push(blocks.message, 3);
     push(blocks.stats, 7);
     const gap = t.gap;
     const total = (list) => list.reduce((s, b) => s + b.h, 0) + gap * Math.max(0, list.length - 1);
@@ -658,22 +675,23 @@ export function paintCard(ctx, card, opts = {}) {
     const filled = used + extra * Math.max(0, list.length - 1);
     let cy = bodyTop + Math.max(0, (avail - filled) / 2);
     list.forEach((b, i) => {
-      b.draw(left, cy, cw);
+      if (content || b.visual) b.draw(left, cy, cw);
       cy += b.h + (i < list.length - 1 ? blockGap : 0);
     });
   }
 
-  footer(ctx, left, h - m.bottom - footerH, cw, pal, footerCopy, card.icon || null);
+  if (shell) footer(ctx, left, h - m.bottom - footerH, cw, pal, footerCopy, card.icon || null);
   ctx.restore();
+  return visualBounds;
 }
 
-function buildBlocks(ctx, card, d, { pal, w, t, scale, format }) {
+function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisual, avail }) {
   const out = {};
   const kind = card.kind;
 
   if (d.chip) {
     const size = 14 * scale;
-    const f = font(size, SERIF, 400, true);
+    const f = font(size, SERIF, 400);
     const lines = wrap(ctx, d.chip, w * 0.72, f, 0, 2);
     out.chip = { h: lines.length * 19 * scale + 14 * scale, draw: (x, y) => naamChip(ctx, d.chip, x + (w - Math.min(w * 0.72, measure(ctx, lines[0], f) + 60)) / 2, y, w * 0.72, pal, scale) };
   }
@@ -700,7 +718,7 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format }) {
     };
   } else if (kind === 'words' && d.quote) {
     const qSize = (format === 'story' ? 30 : format === 'post' ? 25 : 22) * scale;
-    const qf = font(qSize, SERIF, 400, true);
+    const qf = font(qSize, SERIF, 400);
     const lines = wrap(ctx, d.quote.text, w, qf, 0, 6);
     const h = qSize * 1.3 * 1.2 + lines.length * qSize * 1.36 + 40;
     out.hero = {
@@ -746,13 +764,17 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format }) {
     const v = d.visual;
     const aspect = v.aspect || 1;
     const maxH = v.maxH || 240;
-    const size = Math.min(w / aspect, maxH);
+    const dayLimit = kind === 'day' ? Math.max(75, avail - (d.message ? 225 : 140)) : Infinity;
+    const size = Math.min(w / aspect, maxH, dayLimit);
     out.visual = {
       h: size,
       draw: (x, y) => {
         const cx = x + w / 2;
+        if (layer === 'content' && v.type !== 'ring' && v.type !== 'mandala') return;
+        if (layer === 'visual' && v.type === 'mandala') return;
+        if (layer === 'visual') recordVisual(v.type === 'ring' ? cx - size / 2 : x, y, v.type === 'ring' ? size : w, size);
         if (v.type === 'mandala') mandala(ctx, cx, y + size / 2, size, v.weeks, pal);
-        else if (v.type === 'ring') progressRing(ctx, cx, y + size / 2, size, v.progress, pal, v.centre);
+        else if (v.type === 'ring') progressRing(ctx, cx, y + size / 2, size, v.progress, pal, v.centre, layer);
         else if (v.type === 'pills') pillBars(ctx, x, y, w, size, v.values, pal);
         else if (v.type === 'line') growthLine(ctx, x, y + 4, w, size - 8, v.values, pal);
         else if (v.type === 'weekday') weekdayBars(ctx, x, y, w, size - 22, v.days, pal);

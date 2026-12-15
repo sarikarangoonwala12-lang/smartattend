@@ -87,18 +87,6 @@ export const QUOTES = [
   'Every class attended is a quiet step closer.',
 ];
 
-const MESSAGES = {
-  journey: ['Every class brings me a step closer.', 'Begin with one. The rest follows.'],
-  milestone: ['One habit, again and again, with care.', 'Begin with one. The rest follows.'],
-  day: ["Today, I made time for class.", 'A few ordinary hours can change a whole term.'],
-  dayPast: ['That day, I made time for class.', 'A few ordinary hours can change a whole term.'],
-  practice: ['A little every day becomes a way of life.', 'One day at a time is all it takes.'],
-  naam: ['Show up with me today.', 'Wherever the timetable puts you, be there.'],
-  chart: ['Small steps, taken daily.', 'Consistency is a quiet kind of devotion.'],
-  rhythm: ['A rhythm becomes a refuge.', 'Find your hour, and return to it.'],
-  year: ['Showing up is the whole practice.', 'One term, one day at a time.'],
-};
-
 export const EYEBROWS = {
   journey: 'My attendance journey',
   milestone: 'An attendance milestone',
@@ -112,6 +100,7 @@ export const EYEBROWS = {
 };
 
 const fmt = (v) => (v == null || !Number.isFinite(v) ? null : v.toLocaleString('en-IN'));
+const unit = (count, single, plural) => count === 1 ? single : plural;
 const one = (v) => (v == null || !Number.isFinite(v) ? null : v.toLocaleString('en-IN', { maximumFractionDigits: 1, minimumFractionDigits: 1 }));
 
 export const dateText = (d) => (d ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(parse(d)).toUpperCase() : '');
@@ -272,20 +261,20 @@ export function snapshot(state, subs, studio, kind) {
     : '';
 
   const captions = {
-    lifetime: lifetime.a ? `${fmt(lifetime.a)} classes so far` : '',
-    daysChanted: `${fmt(dailies.length)} days of showing up`,
+    lifetime: lifetime.a ? `${fmt(lifetime.a)} ${unit(lifetime.a, 'class', 'classes')} so far` : '',
+    daysChanted: `${fmt(dailies.length)} ${unit(dailies.length, 'day', 'days')} of showing up`,
     dailyAverage: `${one(current.a / Math.max(1, eligible.length))} a day, on average`,
     bestDay: bestDayDate ? `${fmt(bestDay)} on my best day, ${dateText(bestDayDate)}` : '',
     dayCount: dayIsToday ? `${fmt(todayRow.a)} today` : `${fmt(todayRow.a)} on ${dateText(until)}`,
     dayGoal: target != null ? `of the ${target}% target${dayIsToday ? ' today' : ' on ' + dateText(until)}` : '',
-    currentStreak: 'days in a row',
-    bestStreak: 'days in a row, my longest streak',
-    recentDays: 'days of classes in the last 4 weeks',
-    yearDays: 'days of classes in the last 12 months',
+    currentStreak: `${unit(run, 'day', 'days')} in a row`,
+    bestStreak: `${unit(bestRun, 'day', 'days')} in a row, my longest streak`,
+    recentDays: `${unit(practice.filter((d) => d.a).length, 'day', 'days')} of classes in the last 4 weeks`,
+    yearDays: `${unit(months.reduce((sum, m) => sum + m.days, 0), 'day', 'days')} of classes in the last 12 months`,
     yearTotal: `${fmt(months.reduce((s, m) => s + m.a, 0))} in the last 12 months`,
     rangeTotal: `${fmt(current.a)} · ${rangeLabel}`,
     rangeAverage: `${one(current.a / Math.max(1, eligible.length))} a day · ${rangeLabel}`,
-    rangeDays: `of ${fmt(eligible.length)} days with classes · ${rangeLabel}`,
+    rangeDays: `of ${fmt(eligible.length)} ${unit(eligible.length, 'day', 'days')} with classes · ${rangeLabel}`,
   };
 
   const show = (el) => !(studio.hidden || []).includes(el);
@@ -330,7 +319,7 @@ export function snapshot(state, subs, studio, kind) {
   const giant = kind === 'milestone';
   const hero = kind === 'day' ? { value: null, caption: '' } : {
     value: heroValue || (kind === 'milestone' && mainMetric === 'lifetime' ? '0' : '—'),
-    caption: kind === 'milestone' && mainMetric === 'lifetime' ? 'classes attended' : (captions[mainMetric] || ''),
+    caption: kind === 'milestone' && mainMetric === 'lifetime' ? `${unit(lifetime.a, 'class', 'classes')} attended` : (captions[mainMetric] || ''),
     weight: kind === 'milestone' ? 200 : kind === 'practice' ? 200 : 300,
     gradient: kind === 'milestone' || kind === 'practice',
     giant,
@@ -348,7 +337,7 @@ export function snapshot(state, subs, studio, kind) {
     chip: show('chip') && topSubject ? topSubject : null,
     tablet: studio.metrics.naam && kind === 'naam' ? null : topSubject,
     quote: kind === 'words' && !studio.metrics.words ? { text: QUOTES[studio.quote % QUOTES.length] } : null,
-    figure: kind === 'naam' && show('daysChanted') && lifetime.a ? { value: fmt(lifetime.a), caption: 'classes attended' } : null,
+    figure: kind === 'naam' && show('daysChanted') && lifetime.a ? { value: fmt(lifetime.a), caption: `${unit(lifetime.a, 'class', 'classes')} attended` } : null,
     footer: [[{ text: 'Tracked with' }], [{ text: 'SmartAttend', bold: true }]],
     sampleData: state.sampleData === true,
     mainMetric,
