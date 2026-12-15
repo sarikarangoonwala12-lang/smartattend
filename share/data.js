@@ -31,6 +31,18 @@ export const METRIC_TITLES = {
   rangeDays: 'Days Attended',
 };
 
+// A stat that reads 1 gets a singular label: "1 Day attended", not "1 Days attended".
+const SINGULAR_LABEL = {
+  'Days Attended': 'Day Attended',
+  'Days attended': 'Day attended',
+  'Lifetime Classes': 'Lifetime Class',
+  'Classes in 12 Months': 'Class in 12 Months',
+  'Days in 12 Months': 'Day in 12 Months',
+  'Total Classes': 'Total Class',
+  "Day's Classes": "Day's Class",
+  'Last 4 Weeks': 'Last Week',
+};
+
 export const KIND_METRICS = {
   journey: ['lifetime', 'daysChanted', 'dailyAverage', 'bestDay'],
   milestone: ['lifetime', 'daysChanted', 'currentStreak', 'bestStreak', 'dailyAverage', 'bestDay', 'dayCount'],
@@ -292,7 +304,7 @@ export function snapshot(state, subs, studio, kind) {
     .filter((el) => !['message', 'date', 'chip'].includes(el))
     .filter((el) => show(el === 'lifetime' ? 'daysChanted' : el) && value[el] != null)
     .slice(0, 4)
-    .map((el) => ({ label: METRIC_TITLES[el], value: value[el] }));
+    .map((el) => ({ label: (Number(value[el]) === 1 && SINGULAR_LABEL[METRIC_TITLES[el]]) || METRIC_TITLES[el], value: value[el] }));
 
   const mainMetric = studio.metrics[kind] || KIND_METRICS[kind][0];
   const message = show('message') && kind !== 'words' && studio.format !== 'square'
