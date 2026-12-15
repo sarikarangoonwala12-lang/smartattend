@@ -129,7 +129,9 @@
 .nj-setting + .nj-setting { border-top: 1px solid var(--nj-line); }
 .nj-panel:has(.nj-metric) { overflow: visible; }
 .nj-metric { position: relative; min-width: 0; }
-.nj-metric summary, .nj-date-pill { box-sizing: border-box; display: flex; align-items: center; width: fit-content; max-width: 100%; min-height: 32px; gap: 4px; margin-inline-start: auto; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.10); font-size: 13px; }
+.nj-metric summary, .nj-date-pill { box-sizing: border-box; display: flex; align-items: center; width: fit-content; max-width: 100%; min-height: 32px; gap: 4px; margin-inline-start: auto; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.10); font-size: 14px; }
+.nj-metric summary { padding: 6px 0; background: none; font-size: 15px; }
+.nj-metric summary:hover { background: none; color: #fff; }
 .nj-metric summary { list-style: none; cursor: pointer; }
 .nj-metric summary::-webkit-details-marker { display: none; }
 .nj-metric summary > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -140,11 +142,11 @@
 .nj-date-pill:focus-within { outline: 2px solid rgba(255,255,255,.65); outline-offset: 2px; }
 .nj-setting .nj-date-pill input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .nj-date-pill input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; margin: 0; width: auto; height: auto; cursor: pointer; }
-.nj-setting > :is(label, span) { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.nj-setting > :is(label, span) { display: flex; align-items: center; gap: 9px; font-size: 15px; }
 .nj-setting svg { flex: none; opacity: .65; }
 .nj-setting :is(select, input, button) { min-width: 0; max-width: 100%; padding: 6px 7px; border-radius: 7px; border: 1px solid var(--nj-line); background: var(--nj-panel); color: #fff; color-scheme: dark; font: inherit; font-size: 12px; }
 .nj-setting button { justify-self: end; cursor: pointer; }
-.nj-words [data-command="next-quote"] { display: flex; align-items: center; gap: 6px; min-height: 36px; border: 0; border-radius: 999px; padding: 0 13px; background: rgba(255,255,255,.14); font-size: 14px; font-weight: 600; }
+.nj-words [data-command="next-quote"] { display: flex; align-items: center; gap: 7px; min-height: 38px; border: 0; border-radius: 999px; padding: 0 15px; background: rgba(255,255,255,.14); font-size: 15px; font-weight: 600; }
 .nj-words [data-command="next-quote"] svg { opacity: 1; }
 .nj-words [data-command="next-quote"]:hover:not(:disabled) { background: rgba(255,255,255,.19); }
 .nj-setting button:disabled { opacity: .45; cursor: default; }
