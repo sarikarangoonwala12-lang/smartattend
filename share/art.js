@@ -288,6 +288,12 @@ function naamChip(ctx, text, x, y, maxW, pal, scale) {
   return { w, h };
 }
 
+// The chip's own width decides its centring, so long names do not drift off axis.
+function chipWidth(ctx, text, maxW, scale) {
+  const m = chipMetrics(ctx, text, maxW, scale);
+  return Math.min(maxW, Math.max(...m.lines.map((l) => measure(ctx, l, m.f))) + m.padX * 2 + m.dot + m.gap);
+}
+
 function statsPanel(ctx, stats, x, y, w, pal, scale, type) {
   if (!stats.length) return 0;
   const shrink = stats.length > 3 ? 0.85 : 1;
@@ -744,7 +750,7 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
     const chipMax = w * 0.72;
     out.chip = {
       h: chipMetrics(ctx, d.chip, chipMax, scale).h,
-      draw: (x, y) => naamChip(ctx, d.chip, x + (w - Math.min(chipMax, measure(ctx, chipMetrics(ctx, d.chip, chipMax, scale).lines[0], chipMetrics(ctx, d.chip, chipMax, scale).f) + 60)) / 2, y, chipMax, pal, scale),
+      draw: (x, y) => naamChip(ctx, d.chip, x + (w - chipWidth(ctx, d.chip, chipMax, scale)) / 2, y, chipMax, pal, scale),
     };
   }
 
