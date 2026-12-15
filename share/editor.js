@@ -4,6 +4,9 @@ import { KINDS, KIND_METRICS, KIND_ELEMENTS, ELEMENT_TITLES, METRIC_TITLES, QUOT
 import { FORMATS, paintCard, exportCard } from './art.js';
 import { ACCENTS, accentHex, paletteFor, parseHex, toHex } from './palette.js';
 
+console.info('[SmartAttend] share editor v143');
+window.__smartattendBuild = 'v143';
+
 const svg = (body, size = 19, stroke = 2.4) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 const ICONS = {
@@ -54,11 +57,11 @@ const relLum = (hex) => {
 
 function styleSwatch(style) {
   const p = paletteFor(style, accentHex('theme'));
-  // three stops that never jump: the last one is the base nudged towards the accent,
-  // so no light wedge cuts across the tile, and the noise layer in the CSS kills banding
-  const ink = relLum(p.base) > 0.5 ? '#171129' : '#ffffff';
-  // two stops only: any third stop in a 58px tile reads as a seam, whatever the colour
-  return `--ink:${ink};background-image:linear-gradient(146deg in oklab, ${p.storyTop} 0%, ${mixHex(p.storyTop, p.base, 0.55)} 46%, ${p.base} 100%)`;
+  // v140 colours, untouched: the vivid top, the base, and the bright end.
+  // the bright end is a corner glow rather than a hard linear stop, so its transition
+  // never reads as a line on the tile edge at any size.
+  const end = p.accentEnd;
+  return `background-image:radial-gradient(96% 148% at 106% 106%, ${end} 0%, ${mixHex(end, p.base, 0.46)} 32%, ${mixHex(end, p.base, 0.82)} 60%, ${p.base} 88%), linear-gradient(150deg, ${p.storyTop} 0%, ${p.base} 70%)`;
 }
 
 function iconTile() {
