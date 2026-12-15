@@ -71,7 +71,12 @@
 .nj-dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.26); transition: width 0.2s ease, background 0.2s ease; }
 .nj-dots i[data-active="true"] { width: 16px; background: #fff; }
 
-.nj-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 14px; }
+.nj-scroll {
+  min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 14px;
+  /* only the last 8px dissolve, so the bar's edge reads as a soft clip and not as a surface */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 8px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 8px), transparent 100%);
+}
 .nj-controls { display: grid; gap: 22px; padding: 6px 16px 4px; min-width: 0; }
 .nj-group, .nj-tiles, .nj-panel, .nj-rows, .nj-range { min-width: 0; }
 .nj-group { display: grid; gap: 9px; }
@@ -86,7 +91,11 @@
   background: none; border: 0; border-radius: 0;
   color: #fff; font: inherit; cursor: pointer;
 }
-.nj-styles button[aria-pressed="true"] .nj-swatch { border-color: rgba(255, 255, 255, 0.72); }
+/* selection reads by weight, not by an outline: the chosen swatch stays at full strength, the rest recede */
+.nj-styles button .nj-swatch { opacity: 0.45; transition: opacity 0.2s ease; }
+.nj-styles button em { color: rgba(255, 255, 255, 0.55); transition: color 0.2s ease; }
+.nj-styles button[aria-pressed="true"] .nj-swatch { opacity: 1; }
+.nj-styles button[aria-pressed="true"] em { color: #fff; }
 .nj-tiles em { font-style: normal; font-size: 13px; font-weight: 600; }
 .nj-swatch { box-sizing: border-box; width: 100%; height: 58px; border-radius: 14px; display: grid; place-items: center; border: 1px solid transparent; }
 .nj-swatch b { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 20px; color: #fff; mix-blend-mode: difference; }
@@ -163,7 +172,7 @@
 .nj-seg button { border: 0; background: none; color: #fff; font: inherit; font-size: 13px; font-weight: 500; padding: 8px; border-radius: 8px; cursor: pointer; }
 .nj-seg button[aria-pressed="true"] { background: #fff; color: #111; }
 
-.nj-actions { position: relative; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); background: transparent; box-shadow: none; }
+.nj-actions { position: relative; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); background: transparent; border: 0; box-shadow: none; backdrop-filter: none; }
 .nj-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .nj-pills button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; border-radius: 23px; border: 0; background: transparent; color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; min-width: 0; padding: 0 6px; }
 .nj-pills button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
