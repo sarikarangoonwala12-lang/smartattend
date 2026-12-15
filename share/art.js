@@ -255,30 +255,14 @@ function ornament(ctx, cx, y, pal, maxW = 150) {
   ctx.fill();
 }
 
-// A long subject name shrinks a little instead of losing words to the line cap.
-function chipMetrics(ctx, text, maxW, scale) {
-  const padX = 11 * scale, padY = 7 * scale, dot = 5 * scale, gap = 7 * scale;
-  const inner = Math.max(40, maxW - padX * 2 - dot - gap);
-  const flat = String(text).split(/\s+/).filter(Boolean).join(' ');
-  let size = 14 * scale;
-  let f = font(size, SERIF, 400);
-  let lines = wrap(ctx, text, inner, f, 0, 2);
-  let guard = 0;
-  while (size > 10 * scale && lines.join(' ') !== flat && guard++ < 16) {
-    size -= 0.5 * scale;
-    f = font(size, SERIF, 400);
-    lines = wrap(ctx, text, inner, f, 0, 2);
-  }
-  if (lines.join(' ') !== flat) lines = wrap(ctx, text, inner, f, 0, 3);
-  const lineH = 19 * scale * (size / (14 * scale));
-  return { size, f, lines, lineH, padX, padY, dot, gap, h: lines.length * lineH + padY * 2 };
-}
-
 function naamChip(ctx, text, x, y, maxW, pal, scale) {
-  const m = chipMetrics(ctx, text, maxW, scale);
-  const { f, lines, lineH, padX, padY, dot, gap } = m;
+  const size = 14 * scale;
+  const f = font(size, SERIF, 400);
+  const padX = 11 * scale, padY = 7 * scale, dot = 5 * scale, gap = 7 * scale;
+  const lines = wrap(ctx, text, maxW - padX * 2 - dot - gap, f, 0, 2);
+  const lineH = 19 * scale;
   const w = Math.min(maxW, Math.max(...lines.map((l) => measure(ctx, l, f))) + padX * 2 + dot + gap);
-  const h = m.h;
+  const h = lines.length * lineH + padY * 2;
   glassPanel(ctx, x, y, w, h, pal, 18 * scale);
   ctx.beginPath();
   ctx.arc(x + padX + dot / 2, y + padY + lineH / 2, dot / 2, 0, Math.PI * 2);
@@ -617,43 +601,19 @@ export function paintCard(ctx, card, opts = {}) {
   const blocks = buildBlocks(ctx, card, d, { pal, w: cw, t, scale, format, layer, recordVisual, avail });
 
   if (row) {
-    // hero on the left, caption and chip in the column beside it, optional side figure.
-    // Wide graphics (pills, line, weekday, strands) are sized for the full content width,
-    // so they run as a full-width block under the hero row instead of a side column.
-    const wideVisual = blocks.visual && ['pills', 'line', 'weekday', 'strands'].includes(blocks.visual.type);
-    const side = wideVisual ? null : blocks.visual;
-    const sideMaxW = side ? Math.min(t.side, cw * 0.46) : 0;
-    const statsBlockH = blocks.stats ? blocks.stats.h + t.gap : 0;
-    const msgBlockH = blocks.message ? blocks.message.h + t.gap : 0;
+    // hero on the left, caption and chip on the right, optional side figure
+    const sideW = t.side;
+    const side = blocks.visual;
+    let heroW = side && sideW ? cw - sideW - 14 : cw;
+    const heroMax = heroW * 0.62;
     const heroSize = d.hero.giant ? t.giant : t.hero;
-    const heroMax = (cw - (side ? sideMaxW + 14 : 0)) * 0.52;
     const fit = fitNumber(ctx, d.hero.value, heroSize, heroMax, SERIF, d.hero.weight || 300);
     const heroH = fit.size * 0.98;
-    const heroW = Math.min(heroMax, measure(ctx, d.hero.value, fit.font));
-    // caption sits beside the number when there is room for a readable column, otherwise under it
-    const besideW = right - (left + heroW + 16) - (side ? sideMaxW + 14 : 0);
-    const stackUnder = besideW < 108;
-    const colX = stackUnder ? left : left + heroW + 16;
-    const colW = Math.max(72, stackUnder ? right - left - (side ? sideMaxW + 14 : 0) : besideW);
-    const capF = font(13 * scale, SANS, 400);
-    const capLines = wrap(ctx, d.hero.caption || '', colW, capF, 0, 4);
+    const capLines = wrap(ctx, d.hero.caption || '', heroW - heroMax - 10, font(13 * scale, SANS, 400), 0, 4);
     const capH = capLines.length * 17 * scale;
     const chip = blocks.chip;
-    const chipW = Math.min(colW, cw * 0.62);
-    const chipH = chip ? chipMetrics(ctx, d.chip, chipW, scale).h : 0;
-    const rowH = stackUnder
-      ? heroH + (capLines.length ? 4 + capH : 0) + (chip ? chipH + 6 : 0)
-      : Math.max(heroH, capH + (chip ? chipH + 6 : 0));
-    // shrink the wide graphic, then the message, so the column never runs past the footer
-    let visH = wideVisual ? blocks.visual.h : 0;
-    let showMessage = !!blocks.message;
-    const fixedH = () => rowH + (wideVisual ? t.gap + visH : 0) + (showMessage ? msgBlockH : 0) + statsBlockH;
-    if (fixedH() > avail && wideVisual) visH = Math.max(44, visH - (fixedH() - avail));
-    if (fixedH() > avail && showMessage) showMessage = false;
-    if (fixedH() > avail && wideVisual) visH = Math.max(32, visH - (fixedH() - avail));
-    const usedH = fixedH();
-    let ry = bodyTop + Math.max(0, (avail - usedH) / 2);
-    const rowTop = ry;
+    const rowH = Math.max(heroH, capH + (chip ? chip.h + 6 : 0));
+    let ry = bodyTop + Math.max(0, (avail - rowH - (blocks.stats ? blocks.stats.h + t.gap : 0) - (blocks.message ? blocks.message.h + t.gap : 0)) / 2);
     if (content) {
       if (d.hero.gradient) {
         const grad = ctx.createLinearGradient(0, ry, 0, ry + heroH);
@@ -668,27 +628,17 @@ export function paintCard(ctx, card, opts = {}) {
       } else {
         drawText(ctx, d.hero.value, left, ry + heroH * 0.82, { f: fit.font, color: pal.ink });
       }
-      const cy = stackUnder
-        ? ry + heroH + 4
-        : ry + Math.max(0, (heroH - capH - (chip ? chipH + 6 : 0)) / 2);
+      let cy = ry + Math.max(0, (heroH - capH - (chip ? chip.h + 6 : 0)) / 2);
       capLines.forEach((line, i) => {
-        drawText(ctx, line, colX, cy + 12 * scale + i * 17 * scale, { f: capF, color: pal.inkSecondary });
+        drawText(ctx, line, left + heroMax + 10, cy + 12 * scale + i * 17 * scale, { f: font(13 * scale, SANS, 400), color: pal.inkSecondary });
       });
       if (chip) {
-        naamChip(ctx, d.chip, colX, cy + capH + 6, chipW, pal, scale);
+        naamChip(ctx, d.chip, left + heroMax + 10, cy + capH + 6, Math.min(cw * 0.55, heroW - heroMax - 10), pal, scale);
       }
     }
     ry += rowH;
-    if (wideVisual && visH > 0) {
-      ry += t.gap;
-      blocks.visual.draw(left, ry, cw, visH);
-      ry += visH;
-    }
-    if (side && sideMaxW) {
-      const sideH = Math.min(sideMaxW, Math.max(60, avail - statsBlockH - msgBlockH));
-      side.draw(left + cw - sideMaxW, rowTop + Math.max(0, (rowH - sideH) / 2), sideMaxW, sideH);
-    }
-    if (content && blocks.message && showMessage) {
+    if (side && sideW) side.draw(left + cw - sideW, bodyTop + Math.max(0, (avail - sideW) / 2), sideW);
+    if (content && blocks.message) {
       ry += t.gap;
       blocks.message.draw(left, ry);
       ry += blocks.message.h;
@@ -740,11 +690,10 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
   const kind = card.kind;
 
   if (d.chip) {
-    const chipMax = w * 0.72;
-    out.chip = {
-      h: chipMetrics(ctx, d.chip, chipMax, scale).h,
-      draw: (x, y) => naamChip(ctx, d.chip, x + (w - Math.min(chipMax, measure(ctx, chipMetrics(ctx, d.chip, chipMax, scale).lines[0], chipMetrics(ctx, d.chip, chipMax, scale).f) + 60)) / 2, y, chipMax, pal, scale),
-    };
+    const size = 14 * scale;
+    const f = font(size, SERIF, 400);
+    const lines = wrap(ctx, d.chip, w * 0.72, f, 0, 2);
+    out.chip = { h: lines.length * 19 * scale + 14 * scale, draw: (x, y) => naamChip(ctx, d.chip, x + (w - Math.min(w * 0.72, measure(ctx, lines[0], f) + 60)) / 2, y, w * 0.72, pal, scale) };
   }
 
   if (kind === 'naam' && d.tablet) {
@@ -752,7 +701,7 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
     const size = (t.hero * 0.86) * Math.max(0.46, Math.sqrt(12 / Math.max(12, chars))) * (chars > 12 ? 0.82 : 1) * scale;
     const f = font(size, SERIF, 400);
     const lines = wrap(ctx, d.tablet, w, f, 0, 3);
-    const h = lines.length * size * 1.32 + 40;
+    const h = lines.length * size * 1.32 + 30;
     out.hero = {
       h,
       draw: (x, y) => {
@@ -760,10 +709,10 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
         ornament(ctx, x + w / 2, yy, pal, Math.min(w, 150));
         yy += 14;
         lines.forEach((line, i) => drawText(ctx, line, x + w / 2, yy + size * (0.92 + i * 1.32), { f, color: pal.ink, align: 'center' }));
-        yy += lines.length * size * 1.32 + 10;
+        yy += lines.length * size * 1.32;
         ornament(ctx, x + w / 2, yy, pal, Math.min(w, 150));
         if (d.figure) {
-          drawText(ctx, d.figure.value + '  ' + d.figure.caption, x + w / 2, yy + 30, { f: font(13, SANS, 500), color: pal.inkSecondary, align: 'center' });
+          drawText(ctx, d.figure.value + '  ' + d.figure.caption, x + w / 2, yy + 26, { f: font(13, SANS, 500), color: pal.inkSecondary, align: 'center' });
         }
       },
     };
@@ -817,23 +766,19 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
     const maxH = v.maxH || 240;
     const dayLimit = kind === 'day' ? Math.max(75, avail - (d.message ? 225 : 140)) : Infinity;
     const size = Math.min(w / aspect, maxH, dayLimit);
-    const fitVisual = (W, cap) => Math.min(W / aspect, maxH, dayLimit, cap || Infinity);
     out.visual = {
       h: size,
-      type: v.type,
-      draw: (x, y, ww, hh) => {
-        const W = ww || w;
-        const s = fitVisual(W, hh);
-        const cx = x + W / 2;
+      draw: (x, y) => {
+        const cx = x + w / 2;
         if (layer === 'content' && v.type !== 'ring' && v.type !== 'mandala') return;
         if (layer === 'visual' && v.type === 'mandala') return;
-        if (layer === 'visual') recordVisual(v.type === 'ring' ? cx - s / 2 : x, y, v.type === 'ring' ? s : W, s);
-        if (v.type === 'mandala') mandala(ctx, cx, y + s / 2, s, v.weeks, pal);
-        else if (v.type === 'ring') progressRing(ctx, cx, y + s / 2, s, v.progress, pal, v.centre, layer);
-        else if (v.type === 'pills') pillBars(ctx, x, y, W, s, v.values, pal);
-        else if (v.type === 'line') growthLine(ctx, x, y + 4, W, s - 8, v.values, pal);
-        else if (v.type === 'weekday') weekdayBars(ctx, x, y, W, s - 22, v.days, pal);
-        else if (v.type === 'strands') monthStrands(ctx, x, y, W, s - 22, v.months, pal);
+        if (layer === 'visual') recordVisual(v.type === 'ring' ? cx - size / 2 : x, y, v.type === 'ring' ? size : w, size);
+        if (v.type === 'mandala') mandala(ctx, cx, y + size / 2, size, v.weeks, pal);
+        else if (v.type === 'ring') progressRing(ctx, cx, y + size / 2, size, v.progress, pal, v.centre, layer);
+        else if (v.type === 'pills') pillBars(ctx, x, y, w, size, v.values, pal);
+        else if (v.type === 'line') growthLine(ctx, x, y + 4, w, size - 8, v.values, pal);
+        else if (v.type === 'weekday') weekdayBars(ctx, x, y, w, size - 22, v.days, pal);
+        else if (v.type === 'strands') monthStrands(ctx, x, y, w, size - 22, v.months, pal);
       },
     };
   }
@@ -880,4 +825,4 @@ export function exportCard(card, { scale = 3 } = {}) {
   const ctx = canvas.getContext('2d');
   paintCard(ctx, card, { pixelScale: scale, scale: 1 });
   return canvas;
-                                 }
+}
