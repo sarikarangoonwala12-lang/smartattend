@@ -2,7 +2,7 @@
 // Nine templates, three styles, eight accents, three sizes, per-card details.
 import { KINDS, KIND_METRICS, KIND_ELEMENTS, ELEMENT_TITLES, METRIC_TITLES, QUOTES, newStudio, snapshot } from './data.js';
 import { FORMATS, paintCard, exportCard } from './art.js';
-import { ACCENTS, accentHex, paletteFor } from './palette.js';
+import { ACCENTS, accentHex, paletteFor, parseHex, toHex } from './palette.js';
 
 const svg = (body, size = 19, stroke = 2.4) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
@@ -40,9 +40,25 @@ const STYLES = [
   ['duo', 'Duo'],
 ];
 
+const mixHex = (a, b, t) => {
+  const A = parseHex(a), B = parseHex(b);
+  return toHex([0, 1, 2].map((i) => A[i] + (B[i] - A[i]) * t));
+};
+const relLum = (hex) => {
+  const [r, g, b] = parseHex(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
 function styleSwatch(style) {
   const p = paletteFor(style, accentHex('theme'));
-  return `background:linear-gradient(150deg, ${p.storyTop}, ${p.base} 70%, ${p.accentEnd})`;
+  // three stops that never jump: the last one is the base nudged towards the accent,
+  // so no light wedge cuts across the tile, and the noise layer in the CSS kills banding
+  const ink = relLum(p.base) > 0.5 ? '#171129' : '#ffffff';
+  // two stops only: any third stop in a 58px tile reads as a seam, whatever the colour
+  return `--ink:${ink};background-image:linear-gradient(146deg, ${p.storyTop} 0%, ${mixHex(p.storyTop, p.base, 0.55)} 46%, ${p.base} 100%)`;
 }
 
 function iconTile() {
@@ -369,6 +385,27 @@ export function openJourney({ state, subjects, today }) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 45000);
   }
+
+  // the reference blooms a soft white bubble from the point you touch, then the choice lands
+  const BLOOM_TARGET = '.nj-pills button, .nj-close, .nj-tiles button, .nj-accents button, .nj-row, .nj-setting button, .nj-metric-menu button, .nj-metric summary, .nj-seg button';
+  function bloom(event) {
+    if (reducedMotion.matches) return;
+    const { clientX: x, clientY: y } = event;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    const dot = document.createElement('span');
+    dot.className = 'nj-bloom';
+    dot.setAttribute('aria-hidden', 'true');
+    dot.style.left = x + 'px';
+    dot.style.top = y + 'px';
+    dlg.append(dot);
+    const anim = dot.animate([
+      { transform: 'translate(-50%, -50%) scale(0.45)', opacity: 0.88 },
+      { transform: 'translate(-50%, -50%) scale(1.15)', opacity: 0.5, offset: 0.45 },
+      { transform: 'translate(-50%, -50%) scale(1.8)', opacity: 0 },
+    ], { duration: 300, easing: 'cubic-bezier(.16,.68,.32,1)' });
+    anim.finished.then(() => dot.remove()).catch(() => dot.remove());
+  }
+  dlg.addEventListener('pointerdown', (e) => { if (e.target.closest(BLOOM_TARGET)) bloom(e); }, true);
 
   dlg.addEventListener('click', async (e) => {
     const menu = $('.nj-metric');
