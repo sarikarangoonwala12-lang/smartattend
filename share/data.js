@@ -329,7 +329,7 @@ export function snapshot(state, subs, studio, kind) {
     kind,
     eyebrow,
     date: show('date') ? dateText(until) : '',
-    name: studio.name || '',
+    name: show('name') && studio.name ? studio.name : '',
     hero,
     visual,
     message: message ? { headline: message[0], subline: message[1] } : null,

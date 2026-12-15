@@ -123,10 +123,6 @@ export function openJourney({ state, subjects, today }) {
         <section class="nj-group">
           <h3>This Card</h3>
           <div class="nj-panel">
-            <div class="nj-setting nj-name-row">
-              <label for="nj-name">${ICONS.name} Your Name</label>
-              <div class="nj-name-entry"><input id="nj-name" type="text" maxlength="30" data-field="name" placeholder="Optional" value="${esc(studio.name)}"><output data-name-count>0/30</output></div>
-            </div>
             <div class="nj-setting">
               <span id="nj-metric-label">${ICONS.number} Main Number</span>
               <details class="nj-metric">
@@ -150,7 +146,15 @@ export function openJourney({ state, subjects, today }) {
 
         <section class="nj-group">
           <h3>Show on this card</h3>
-          <div class="nj-panel nj-rows" data-rows></div>
+          <div class="nj-panel nj-rows">
+            <div class="nj-name-row">
+              <label class="nj-name-label" for="nj-name">Your name</label>
+              <div class="nj-name-entry">
+                <input id="nj-name" type="text" maxlength="30" data-field="name" placeholder="Add your name (optional)" value="${esc(studio.name)}"><output data-name-count>0/30</output>
+              </div>
+            </div>
+            <div data-rows></div>
+          </div>
         </section>
 
         <section class="nj-group" data-only="chart" hidden>
