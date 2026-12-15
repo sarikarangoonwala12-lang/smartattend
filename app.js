@@ -190,6 +190,17 @@ export function mount(root, storage, opts = {}) {
   async function setNotifFlag(on) { try { const c = await caches.open('sa-notify'); await c.put('enabled', new Response(on ? '1' : '0', { headers: { 'content-type': 'text/plain' } })); } catch (e) {} }
   async function clearPending() { try { const c = await caches.open('sa-notify'); await c.delete('pending'); } catch (e) {} }
   async function stopChecks() { try { const reg = await navigator.serviceWorker.ready; if (reg && 'periodicSync' in reg) await reg.periodicSync.unregister('attendance-check'); } catch (e) {} }
+  const WARN_KEY = 'smartattend.warn';
+  const warnOn = () => { try { return localStorage.getItem(WARN_KEY) === 'on' && 'Notification' in window && Notification.permission === 'granted'; } catch (e) { return false; } };
+  async function setWarnFlag(on) { try { const c = await caches.open('sa-notify'); await c.put('enabledWarn', new Response(on ? '1' : '0', { headers: { 'content-type': 'text/plain' } })); } catch (e) {} }
+  async function askWarn() {
+    if (!('Notification' in window)) { toast('This browser cannot show notifications'); return; }
+    let p = 'denied';
+    try { p = await Notification.requestPermission(); } catch (e) {}
+    if (p === 'granted') { localStorage.setItem(WARN_KEY, 'on'); await setWarnFlag(true); toast('Warning on'); registerChecks(); checkReminders(); }
+    else { localStorage.setItem(WARN_KEY, 'off'); await setWarnFlag(false); toast('Warning off. You can turn it on here any time.'); }
+    render();
+  }
   async function askNotify() {
     if (!('Notification' in window)) { toast('This browser cannot show notifications'); return; }
     let p = 'denied';
@@ -205,35 +216,45 @@ export function mount(root, storage, opts = {}) {
   const RISK_OFFSETS = [0, 2, 6];
   async function riskStore() { try { const c = await caches.open('sa-notify'); const r = await c.match('risk'); return r ? await r.json() : {}; } catch (e) { return {}; } }
   async function saveRisk(st) { try { const c = await caches.open('sa-notify'); await c.put('risk', new Response(JSON.stringify(st), { headers: { 'content-type': 'application/json' } })); } catch (e) {} }
+  /* subjects already warned for the current run of being below the line; cleared when they recover */
+  async function warnedStore() { try { const c = await caches.open('sa-notify'); const r = await c.match('warned'); return r ? await r.json() : {}; } catch (e) { return {}; } }
+  async function saveWarned(st) { try { const c = await caches.open('sa-notify'); await c.put('warned', new Response(JSON.stringify(st), { headers: { 'content-type': 'application/json' } })); } catch (e) {} }
   async function planReminders() {
     const day = todayFn();
     const risk = await riskStore();
+    const warned = await warnedStore();
     const live = new Set(); const due = [];
-    for (const x of atRisk()) {
+    const at = atRisk();
+    /* a subject that is back above the line is no longer warned, so the next drop warns again */
+    Object.keys(warned).forEach(id => { if (!at.some(x => x.s.id === id)) delete warned[id]; });
+    for (const x of at) {
       const id = x.s.id; live.add(id);
       const pct = Math.round(x.p * 10) / 10;
       let r = risk[id];
       if (!r || r.pct !== pct) { r = { start: day, pct, sent: [] }; risk[id] = r; }
+      const m = L.mustAttend(x.t.attended, x.t.conducted, T());
+      const title = x.s.shortName || x.s.name;
+      const body = 'Attendance is ' + n1(x.p) + '%. ' + (m <= 1 ? 'Attend the next class' : 'Attend the next ' + fmtInf(m) + ' classes in a row') + ' to get back to ' + state.target + '%.';
+      /* the one-time warning for dropping below the line, on its own switch */
+      if (warnOn() && !warned[id]) { due.push({ id, kind: 'warn', title, off: 0, pct, body }); warned[id] = true; }
       const off = dayNum(day) - dayNum(r.start);
-      if (RISK_OFFSETS.indexOf(off) >= 0 && r.sent.indexOf(off) < 0) {
-        const m = L.mustAttend(x.t.attended, x.t.conducted, T());
-        due.push({ id, title: x.s.shortName || x.s.name, off, pct, body: 'Attendance is ' + n1(x.p) + '%. ' + (m <= 1 ? 'Attend the next class' : 'Attend the next ' + fmtInf(m) + ' classes in a row') + ' to get back to ' + state.target + '%.' });
-      }
+      /* the day-1 notice is skipped when the warning already covered that drop */
+      if (notifOn() && RISK_OFFSETS.indexOf(off) >= 0 && r.sent.indexOf(off) < 0 && !(off === 0 && warned[id])) due.push({ id, kind: 'rem', title, off, pct, body });
     }
     Object.keys(risk).forEach(id => { if (!live.has(id)) delete risk[id]; });
-    await saveRisk(risk);
-    /* nothing is queued for the background check while the switch is off */
-    if (notifOn()) {
-      await setNotifFlag(true);
-      try { const c = await caches.open('sa-notify'); await c.put('pending', new Response(JSON.stringify({ day, items: due }), { headers: { 'content-type': 'application/json' } })); } catch (e) {}
-    } else { await setNotifFlag(false); await clearPending(); }
+    await saveRisk(risk); await saveWarned(warned);
+    /* the queue only exists while at least one of the two switches is on */
+    const anyOn = notifOn() || warnOn();
+    await setNotifFlag(notifOn()); await setWarnFlag(warnOn());
+    if (anyOn) { try { const c = await caches.open('sa-notify'); await c.put('pending', new Response(JSON.stringify({ day, items: due }), { headers: { 'content-type': 'application/json' } })); } catch (e) {} }
+    else { await clearPending(); stopChecks(); }
     return { day, due, risk };
   }
   async function checkReminders() {
     if (sampleMode) return;
     const r = await planReminders();
     const due = r.due, risk = r.risk;
-    if (!notifOn() || !due.length) return;
+    if (!due.length) return;
     if (!document.hidden) return; // never while he is looking at the app
     if (new Date().getHours() < 10) return; // 10am, his call
     for (const it of due.slice(0, 2)) {
@@ -452,7 +473,7 @@ export function mount(root, storage, opts = {}) {
     return `<div class="sa-view"><div class="sa-h"><h2 style="font-size:28px">Settings</h2></div>
       ${installCard()}<div style="height:24px"></div>
       <div class="sa-card sa-toggle-card"><div class="sa-toggle-txt"><b>Use weekly timetable</b><span class="small muted">${state.useWeekly ? 'On. Every day fills from your weekly timetable. A day you plan yourself still wins.' : 'Off. Days stay empty until you plan them.'}</span></div><button type="button" class="sa-switch" role="switch" aria-checked="${!!state.useWeekly}" aria-label="Use weekly timetable" data-act="tglWeekly"><i></i></button></div><div style="height:16px"></div>
-      <div class="sa-card sa-toggle-card"><div class="sa-toggle-txt"><b>Attendance reminders</b><span class="small muted">${notifOn() ? 'On. If a subject is below ' + state.target + '%, you hear about it on day 1, day 3 and day 7 of being low, then it goes quiet until the number moves again. Android decides when the daily check runs, so it can land late or skip a day.' : 'Off. Turn on and SmartAttend tells you when a subject drops below ' + state.target + '%, on day 1, day 3 and day 7 of it being low, with the number of lectures that fix it.'}</span></div><button type="button" class="sa-switch" role="switch" aria-checked="${notifOn()}" aria-label="Attendance reminders" data-act="tglNotify"><i></i></button></div><div style="height:16px"></div>
+      <div class="sa-card sa-toggle-card"><div class="sa-toggle-txt"><b>Attendance reminders</b><span class="small muted">${notifOn() ? 'On. If a subject is below ' + state.target + '%, you hear about it on day 1, day 3 and day 7 of being low, then it goes quiet until the number moves again. Android decides when the daily check runs, so it can land late or skip a day.' : 'Off. Turn on and SmartAttend tells you when a subject drops below ' + state.target + '%, on day 1, day 3 and day 7 of it being low, with the number of lectures that fix it.'}</span></div><button type="button" class="sa-switch" role="switch" aria-checked="${notifOn()}" aria-label="Attendance reminders" data-act="tglNotify"><i></i></button></div><div style="height:16px"></div><div class="sa-card sa-toggle-card"><div class="sa-toggle-txt"><b>Below ${state.target}% warning</b><span class="small muted">${warnOn() ? 'On. One alert the first time a subject drops below ' + state.target + '%, and only again after it climbs back above ' + state.target + '%. Separate from the reminders above.' : 'Off. Turn on and you get one alert the first time a subject drops below ' + state.target + '%, then silence until it climbs back above and drops again.'}</span></div><button type="button" class="sa-switch" role="switch" aria-checked="${warnOn()}" aria-label="Below ${state.target}% warning" data-act="tglWarn"><i></i></button></div><div style="height:16px"></div>
       <div class="sa-card"><form class="sa-form" data-form="settings">
         <div class="sa-two">${field('Min attendance %', input('target', state.target, 'type="number" min="40" max="90" inputmode="numeric"'))}${field('Semester ends', `<div class="sa-datebox"><div class="sa-input sa-datetxt" aria-hidden="true">${dmy(state.semEnd) || 'dd/mm/yyyy'}</div>${input('semEnd', state.semEnd, 'type="date" data-in="dmy" aria-label="Semester ends"')}</div>`)}</div>
         ${field('Current semester', `<select class="sa-input" name="sem">${state.semesters.map(s => `<option value="${s.id}" ${s.id === state.sem ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`)}
@@ -638,7 +659,7 @@ export function mount(root, storage, opts = {}) {
     const el = e.target.closest('[data-act]'); if (!el) { if (ui.fab && !e.target.closest('.sa-fab-wrap')) setFab(false); return; }
     const a = el.dataset.act, v = el.dataset.v;
     const done = () => { save(); render(); };
-    if (sampleMode && ['tglNotify','exportJson','exportCsv','restoreText','showBackup','wipe','photoView'].includes(a)) { toast('Switch to Real data first'); return; }
+    if (sampleMode && ['tglNotify','tglWarn','exportJson','exportCsv','restoreText','showBackup','wipe','photoView'].includes(a)) { toast('Switch to Real data first'); return; }
     switch (a) {
       case 'tipShow': { ui.tipOpen = ui.tipOpen === el.dataset.k ? null : el.dataset.k; render(); break; }
       case 'tipOk': { ui.tipOpen = null; let t = {}; try { t = JSON.parse(localStorage.getItem('smartattend.tips') || '{}'); } catch (_) {} t[v] = 1; try { localStorage.setItem('smartattend.tips', JSON.stringify(t)); } catch (_) {} render(); break; }
@@ -679,7 +700,8 @@ export function mount(root, storage, opts = {}) {
       case 'gpaMode': ui.gpaMode = +v; render(); break;
       case 'calManual': { if (v === '1') { const sv = ui.calc.manual; ui.calc.manual = false; const x = calcBase(); ui.calc.manual = sv; ui.calc.a = x.a; ui.calc.c = x.c; } ui.calc.manual = v === '1'; render(); break; }
       case 'openSubj': ui.subj = el.dataset.id; ui.tab = 'subjects'; rerender(); break;
-      case 'tglNotify': { if (notifOn()) { localStorage.setItem('smartattend.notify', 'off'); setNotifFlag(false); clearPending(); stopChecks(); toast('Reminders off'); done(); } else { askNotify(); } break; }
+      case 'tglNotify': { if (notifOn()) { localStorage.setItem('smartattend.notify', 'off'); setNotifFlag(false); checkReminders(); toast('Reminders off'); done(); } else { askNotify(); } break; }
+      case 'tglWarn': { if (warnOn()) { localStorage.setItem(WARN_KEY, 'off'); setWarnFlag(false); checkReminders(); toast('Warning off'); done(); } else { askWarn(); } break; }
       case 'closeSubj': ui.subj = null; ui.confirm = null; rerender(); break;
       case 'delSubj': { const sb = subj(el.dataset.id); ui.sheet = { t: 'confirm', title: 'Delete this subject?', msg: (sb ? sb.name : 'This subject') + ' and all of its lectures and attendance records are removed.', act: 'delSubj', id: el.dataset.id }; ui.fab = false; render(); break; }
       case 'confirmYes': { const sh = ui.sheet; if (!sh || sh.t !== 'confirm') break; const a = sh.act, id = sh.id, back = sh.back; if (a === 'sampleLoad') { switchSample(true); break; } if (a === 'sampleClear') { switchSample(false,true); break; } if (a === 'delSubj') { state.subjects = state.subjects.filter(s => s.id !== id); state.slots = state.slots.filter(s => s.subjectId !== id); Object.keys(state.records).forEach(k => { if (state.records[k].subjectId === id) delete state.records[k]; }); ui.subj = null; ui.sheet = null; toast('Subject deleted'); done(); break; } if (a === 'delSlot') { ui.sheet = null; L.deleteSlot(state, id, todayFn()); toast('Removed from today onward'); done(); break; } if (a === 'delCourse') { ui.sheet = null; state.gpa.courses = state.gpa.courses.filter(c => c.id !== id); done(); break; } if (a === 'delPrev') { ui.sheet = null; state.gpa.prev = state.gpa.prev.filter(x => x.id !== id); done(); break; } break; }
@@ -830,7 +852,7 @@ export function mount(root, storage, opts = {}) {
   { const sp = new URLSearchParams(location.search).get('subject'); if (sp && state.subjects.some(s => s.id === sp)) { ui.subj = sp; ui.tab = 'subjects'; } }
   document.addEventListener('visibilitychange', () => { if (document.hidden) checkReminders(); });
   try { navigator.serviceWorker.addEventListener('message', e => { const id = e.data && e.data.subject; if (id && state.subjects.some(s => s.id === id)) { ui.subj = id; ui.tab = 'subjects'; render(); } }); } catch (e) {}
-  setNotifFlag(notifOn());
+  setNotifFlag(notifOn()); setWarnFlag(warnOn());
   setTimeout(checkReminders, 1200);
   render();
   return { state: () => state, ui, render };
