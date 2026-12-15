@@ -283,20 +283,20 @@ export function snapshot(state, subs, studio, kind) {
     : '';
 
   const captions = {
-    lifetime: lifetime.a ? `${fmt(lifetime.a)} ${unit(lifetime.a, 'class', 'classes')} so far` : '',
-    daysChanted: `${fmt(dailies.length)} ${unit(dailies.length, 'day', 'days')} of showing up`,
-    dailyAverage: `${one(current.a / Math.max(1, eligible.length))} a day, on average`,
-    bestDay: bestDayDate ? `${fmt(bestDay)} on my best day, ${dateText(bestDayDate)}` : '',
-    dayCount: dayIsToday ? `${fmt(todayRow.a)} today` : `${fmt(todayRow.a)} on ${dateText(until)}`,
+    lifetime: lifetime.a ? `${unit(lifetime.a, 'class', 'classes')} so far` : '',
+    daysChanted: `${unit(dailies.length, 'day', 'days')} of showing up`,
+    dailyAverage: 'a day, on average',
+    bestDay: bestDayDate ? `on my best day, ${dateText(bestDayDate)}` : '',
+    dayCount: dayIsToday ? 'today' : `on ${dateText(until)}`,
     dayGoal: target != null ? `of the ${target}% target${dayIsToday ? ' today' : ' on ' + dateText(until)}` : '',
     currentStreak: `${unit(run, 'day', 'days')} in a row`,
     bestStreak: `${unit(bestRun, 'day', 'days')} in a row, my longest streak`,
     recentDays: `${unit(practice.filter((d) => d.a).length, 'day', 'days')} of classes in the last 4 weeks`,
     yearDays: `${unit(months.reduce((sum, m) => sum + m.days, 0), 'day', 'days')} of classes in the last 12 months`,
-    yearTotal: `${fmt(months.reduce((s, m) => s + m.a, 0))} in the last 12 months`,
+    yearTotal: 'in the last 12 months',
     rangeTotal: rangeLabel === 'All records' ? 'in total' : rangeLabel.startsWith('Last ') ? `in the ${rangeLabel.toLowerCase()}` : 'in this range',
     rangeAverage: `a day · ${rangeLabel}`,
-    rangeDays: `of ${fmt(eligible.length)} ${unit(eligible.length, 'day', 'days')} with classes · ${rangeLabel}`,
+    rangeDays: `days with classes · ${rangeLabel}`,
   };
 
   const show = (el) => !(studio.hidden || []).includes(el);
@@ -343,7 +343,7 @@ export function snapshot(state, subs, studio, kind) {
   const giant = kind === 'milestone';
   const hero = kind === 'day' ? { value: null, caption: '' } : {
     value: heroValue || (kind === 'milestone' && mainMetric === 'lifetime' ? '0' : '—'),
-    caption: kind === 'milestone' && mainMetric === 'lifetime' ? `${unit(lifetime.a, 'class', 'classes')} attended` : (captions[mainMetric] || ''),
+    caption: kind === 'milestone' && mainMetric === 'lifetime' ? `${lifetime.a === 1 ? 'class' : 'classes'} attended` : (captions[mainMetric] || ''),
     weight: kind === 'milestone' ? 200 : kind === 'practice' ? 200 : 300,
     gradient: kind === 'milestone' || kind === 'practice',
     giant,
@@ -361,7 +361,7 @@ export function snapshot(state, subs, studio, kind) {
     chip: show('chip') && topSubject ? topSubject : null,
     tablet: studio.metrics.naam && kind === 'naam' ? null : topSubject,
     quote: kind === 'words' && !studio.metrics.words ? { text: QUOTES[studio.quote % QUOTES.length] } : null,
-    figure: kind === 'naam' && show('daysChanted') && lifetime.a ? { value: fmt(lifetime.a), caption: `${unit(lifetime.a, 'class', 'classes')} attended` } : null,
+    figure: kind === 'naam' && show('daysChanted') && lifetime.a ? { value: fmt(lifetime.a), caption: `${lifetime.a === 1 ? 'class' : 'classes'} attended` } : null,
     footer: [[{ text: 'Tracked with' }], [{ text: 'SmartAttend', bold: true }]],
     sampleData: state.sampleData === true,
     mainMetric,
