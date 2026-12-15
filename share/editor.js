@@ -58,7 +58,7 @@ function styleSwatch(style) {
   // so no light wedge cuts across the tile, and the noise layer in the CSS kills banding
   const ink = relLum(p.base) > 0.5 ? '#171129' : '#ffffff';
   // two stops only: any third stop in a 58px tile reads as a seam, whatever the colour
-  return `--ink:${ink};background-image:linear-gradient(146deg, ${p.storyTop} 0%, ${mixHex(p.storyTop, p.base, 0.55)} 46%, ${p.base} 100%)`;
+  return `--ink:${ink};background-image:linear-gradient(146deg in oklab, ${p.storyTop} 0%, ${mixHex(p.storyTop, p.base, 0.55)} 46%, ${p.base} 100%)`;
 }
 
 function iconTile() {
