@@ -294,8 +294,8 @@ export function snapshot(state, subs, studio, kind) {
     recentDays: `${unit(practice.filter((d) => d.a).length, 'day', 'days')} of classes in the last 4 weeks`,
     yearDays: `${unit(months.reduce((sum, m) => sum + m.days, 0), 'day', 'days')} of classes in the last 12 months`,
     yearTotal: `${fmt(months.reduce((s, m) => s + m.a, 0))} in the last 12 months`,
-    rangeTotal: `${fmt(current.a)} · ${rangeLabel}`,
-    rangeAverage: `${one(current.a / Math.max(1, eligible.length))} a day · ${rangeLabel}`,
+    rangeTotal: rangeLabel === 'All records' ? 'in total' : rangeLabel.startsWith('Last ') ? `in the ${rangeLabel.toLowerCase()}` : 'in this range',
+    rangeAverage: `a day · ${rangeLabel}`,
     rangeDays: `of ${fmt(eligible.length)} ${unit(eligible.length, 'day', 'days')} with classes · ${rangeLabel}`,
   };
 
