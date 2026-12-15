@@ -1,12 +1,15 @@
 // Share Your Journey — the studio sheet.
 // Nine templates, three styles, eight accents, three sizes, per-card details.
-import { KINDS, KIND_METRICS, KIND_ELEMENTS, ELEMENT_TITLES, METRIC_TITLES, RANGES, QUOTES, newStudio, snapshot, dateText } from './data.js';
+import { KINDS, KIND_METRICS, KIND_ELEMENTS, ELEMENT_TITLES, METRIC_TITLES, QUOTES, newStudio, snapshot } from './data.js';
 import { FORMATS, paintCard, exportCard } from './art.js';
 import { ACCENTS, accentHex, paletteFor } from './palette.js';
 
 const svg = (body, size = 19) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 const ICONS = {
+  number: svg('<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>', 16),
+  words: svg('<path d="M4 5h16v12H9l-5 4zM8 10h8m-8 3h5"/>', 16),
+  date: svg('<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16"/>', 16),
   close: svg('<path d="m6 6 12 12M18 6 6 18"/>', 19),
   save: svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>', 17),
   share: svg('<path d="M12 15V4m-4 4 4-4 4 4m-10 4v7h12v-7"/>', 17),
@@ -14,6 +17,8 @@ const ICONS = {
 };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const TOGGLES = ['chip', 'date', 'daysChanted', 'bestStreak', 'dailyAverage'];
 
 const STYLES = [
   ['colorful', 'Colorful'],
@@ -89,13 +94,6 @@ export function openJourney({ state, subjects, today }) {
         </section>
 
         <section class="nj-group">
-          <h3>Size</h3>
-          <div class="nj-tiles nj-sizes">
-            ${Object.entries(FORMATS).map(([id, f]) => `<button type="button" data-format="${id}" aria-pressed="${id === studio.format}"><span class="nj-ratio">${f.ratio}</span><em>${f.label}</em></button>`).join('')}
-          </div>
-        </section>
-
-        <section class="nj-group">
           <h3>Accent</h3>
           <div class="nj-accents" role="group" aria-label="Accent colour">
             ${ACCENTS.map(([id, label, hex]) => `<button type="button" data-accent="${id}" aria-pressed="${id === studio.accent}" aria-label="${esc(label)}" title="${esc(label)}" style="--dot:${hex || accentHex('theme')}"><i></i><em>${esc(label)}</em></button>`).join('')}
@@ -103,38 +101,47 @@ export function openJourney({ state, subjects, today }) {
         </section>
 
         <section class="nj-group">
+          <h3>Size</h3>
+          <div class="nj-tiles nj-sizes">
+            ${Object.entries(FORMATS).map(([id, f]) => `<button type="button" data-format="${id}" aria-pressed="${id === studio.format}" aria-label="${esc(f.label)} ${f.ratio}" title="${esc(f.label)}"><span>${f.ratio}</span></button>`).join('')}
+          </div>
+        </section>
+
+        <section class="nj-group">
           <h3>This Card</h3>
           <div class="nj-panel">
-            <label class="nj-name"><span>Your name</span><input type="text" maxlength="30" data-field="name" placeholder="Add your name (optional)" value="${esc(studio.name)}"><output data-name-count>0/30</output></label>
-            <div class="nj-rows" data-rows></div>
+            <div class="nj-setting">
+              <label for="nj-metric">${ICONS.number} Main Number</label>
+              <select id="nj-metric" data-field="metric"></select>
+            </div>
+            <div class="nj-setting nj-words">
+              <span>${ICONS.words} Words</span>
+              <button type="button" data-command="next-quote" aria-label="Next words">Next</button>
+              <p data-quote aria-live="polite"></p>
+            </div>
+            <div class="nj-setting">
+              <label for="nj-until">${ICONS.date} Progress Up To</label>
+              <input id="nj-until" type="date" data-field="until" value="${studio.cards[studio.kind].until}" max="${today}">
+            </div>
           </div>
         </section>
 
         <section class="nj-group">
-          <h3>Main Number</h3>
-          <label class="nj-select"><select data-field="metric"></select></label>
+          <h3>Your Name</h3>
+          <label class="nj-panel nj-name"><input type="text" aria-label="Your Name" maxlength="30" data-field="name" placeholder="Add your name (optional)" value="${esc(studio.name)}"><output data-name-count>0/30</output></label>
         </section>
 
-        <section class="nj-group" data-only="chart">
+        <section class="nj-group">
+          <h3>Show on this card</h3>
+          <div class="nj-panel nj-rows" data-rows></div>
+        </section>
+
+        <section class="nj-group" data-only="chart" hidden>
           <h3>Chart</h3>
           <div class="nj-seg" data-field="trend">
-            <button type="button" data-trend="daily" aria-pressed="${studio.chart === 'daily'}">Daily</button>
-            <button type="button" data-trend="total" aria-pressed="${studio.chart === 'total'}">Total</button>
+            <button type="button" data-trend="daily">Daily</button>
+            <button type="button" data-trend="total">Total</button>
           </div>
-        </section>
-
-        <section class="nj-group" data-only="range">
-          <h3>Progress Up To</h3>
-          <div class="nj-range">
-            <label class="nj-select"><select data-field="range">${RANGES.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select></label>
-            <input type="date" data-field="until" value="${studio.cards[studio.kind].until}" max="${today}">
-          </div>
-        </section>
-
-        <section class="nj-group">
-          <h3>Message</h3>
-          <div class="nj-quote"><p data-quote>${esc(QUOTES[0])}</p><button type="button" data-command="next-quote">Next</button></div>
-          <p class="nj-note">Every card carries a gentle note about SmartAttend, so whoever it inspires can begin too.</p>
         </section>
       </div>
     </div>
@@ -174,9 +181,9 @@ export function openJourney({ state, subjects, today }) {
   function renderRows() {
     const kind = studio.kind;
     const elements = KIND_ELEMENTS[kind];
-    $('[data-rows]').innerHTML = elements.map((el) => {
+    $('[data-rows]').innerHTML = TOGGLES.map((el) => {
       const on = !studio.hidden.includes(el);
-      const blocked = el === 'message' && studio.format === 'square';
+      const blocked = !elements.includes(el) && !(el === 'daysChanted' && elements.includes('lifetime'));
       return `<label class="nj-row${blocked ? ' is-blocked' : ''}"><span>${esc(ELEMENT_TITLES[el])}</span>
         <input type="checkbox" data-toggle="${el}" ${on && !blocked ? 'checked' : ''} ${blocked ? 'disabled' : ''}>
         <i class="nj-switch" aria-hidden="true"></i></label>`;
@@ -186,12 +193,13 @@ export function openJourney({ state, subjects, today }) {
   function renderSelectors() {
     const kind = studio.kind;
     const sel = $('[data-field="metric"]');
-    sel.innerHTML = KIND_METRICS[kind].map((id) => `<option value="${id}" ${id === (studio.metrics[kind] || KIND_METRICS[kind][0]) ? 'selected' : ''}>${METRIC_TITLES[id]}</option>`).join('');
-    const card = studio.cards[kind];
-    $('[data-field="range"]').value = card.range;
-    $('[data-field="until"]').value = card.until;
+    const defaultLabel = kind === 'naam' ? 'Subject name' : kind === 'words' ? 'Quote' : '';
+    const selected = studio.metrics[kind] || (defaultLabel ? '' : KIND_METRICS[kind][0]);
+    sel.innerHTML = (defaultLabel ? `<option value="">${defaultLabel}</option>` : '') + KIND_METRICS[kind].map((id) => `<option value="${id}">${METRIC_TITLES[id]}</option>`).join('');
+    sel.value = selected;
+    $('[data-field="until"]').value = studio.cards[kind].until;
     $('[data-only="chart"]').hidden = kind !== 'chart';
-    $('[data-only="range"]').hidden = !['chart', 'rhythm', 'year'].includes(kind);
+    $('[data-command="next-quote"]').disabled = studio.format === 'square' && kind !== 'words';
     $('[data-quote]').textContent = QUOTES[studio.quote % QUOTES.length];
     $('[data-name-count]').textContent = `${studio.name.length}/30`;
   }
@@ -246,7 +254,10 @@ export function openJourney({ state, subjects, today }) {
     const t = e.target.closest('button, .nj-slide');
     if (!t) return;
     if (t.dataset.command === 'close') { dlg.close(); return; }
-    if (t.dataset.command === 'next-quote') { studio.quote = (studio.quote + 1) % QUOTES.length; refresh(); return; }
+    if (t.dataset.command === 'next-quote') { studio.quote = (studio.quote + 1 + Math.floor(Math.random() * (QUOTES.length - 1))) % QUOTES.length;
+      if (studio.kind === 'words') delete studio.metrics.words;
+      else studio.hidden = studio.hidden.filter((x) => x !== 'message');
+      refresh(); return; }
     if (t.dataset.command === 'save') {
       try { await download(studio.kind); toast('Saved'); } catch (err) { toast("The card couldn't be prepared."); }
       return;
@@ -281,7 +292,6 @@ export function openJourney({ state, subjects, today }) {
       return;
     }
     if (el.dataset.field === 'metric') { studio.metrics[studio.kind] = el.value; refresh(); return; }
-    if (el.dataset.field === 'range') { studio.cards[studio.kind].range = el.value; refresh(); return; }
     if (el.dataset.field === 'until') { studio.cards[studio.kind].until = el.value || today; refresh(); return; }
   });
 

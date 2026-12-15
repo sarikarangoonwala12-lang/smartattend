@@ -45,11 +45,11 @@ export const KIND_METRICS = {
 
 // Toggleable details, per template. `message` is off by default and never on Square.
 export const KIND_ELEMENTS = {
-  journey: ['message', 'chip', 'date', 'daysChanted', 'currentStreak', 'bestDay', 'dailyAverage', 'lifetime'],
-  milestone: ['message', 'chip', 'date', 'lifetime', 'currentStreak', 'daysChanted'],
-  day: ['message', 'chip', 'date', 'dayGoal', 'currentStreak', 'lifetime'],
+  journey: ['message', 'chip', 'date', 'daysChanted', 'bestStreak', 'bestDay', 'dailyAverage', 'lifetime'],
+  milestone: ['message', 'chip', 'date', 'lifetime', 'bestStreak', 'daysChanted'],
+  day: ['message', 'chip', 'date', 'dayGoal', 'bestStreak', 'lifetime'],
   practice: ['message', 'chip', 'date', 'bestStreak', 'daysChanted', 'lifetime'],
-  words: ['chip', 'date', 'lifetime', 'currentStreak'],
+  words: ['chip', 'date', 'lifetime', 'bestStreak'],
   naam: ['message', 'date', 'lifetime', 'daysChanted'],
   chart: ['message', 'chip', 'date', 'dailyAverage', 'daysChanted', 'bestDay'],
   rhythm: ['message', 'chip', 'date', 'dailyAverage', 'daysChanted', 'bestDay'],
@@ -291,12 +291,12 @@ export function snapshot(state, subs, studio, kind) {
   const show = (el) => !(studio.hidden || []).includes(el);
   const stats = KIND_ELEMENTS[kind]
     .filter((el) => !['message', 'date', 'chip'].includes(el))
-    .filter((el) => show(el) && value[el] != null)
+    .filter((el) => show(el === 'lifetime' ? 'daysChanted' : el) && value[el] != null)
     .slice(0, 4)
     .map((el) => ({ label: METRIC_TITLES[el], value: value[el] }));
 
   const mainMetric = studio.metrics[kind] || KIND_METRICS[kind][0];
-  const message = show('message') && kind !== 'words' && studio.format !== 'square' ? MESSAGES[kind === 'day' && !dayIsToday ? 'dayPast' : kind] : null;
+  const message = show('message') && kind !== 'words' && studio.format !== 'square' ? [QUOTES[studio.quote % QUOTES.length], ''] : null;
 
   const eyebrow = kind === 'chart' ? (rangeLabel || 'Chart')
     : kind === 'day' && !dayIsToday ? EYEBROWS.dayPast
@@ -329,8 +329,8 @@ export function snapshot(state, subs, studio, kind) {
   const heroValue = value[mainMetric];
   const giant = kind === 'milestone';
   const hero = kind === 'day' ? { value: null, caption: '' } : {
-    value: kind === 'milestone' ? (value.lifetime || '0') : (heroValue || '—'),
-    caption: kind === 'milestone' ? 'classes attended' : (captions[mainMetric] || ''),
+    value: heroValue || (kind === 'milestone' && mainMetric === 'lifetime' ? '0' : '—'),
+    caption: kind === 'milestone' && mainMetric === 'lifetime' ? 'classes attended' : (captions[mainMetric] || ''),
     weight: kind === 'milestone' ? 200 : kind === 'practice' ? 200 : 300,
     gradient: kind === 'milestone' || kind === 'practice',
     giant,
@@ -346,9 +346,9 @@ export function snapshot(state, subs, studio, kind) {
     message: message ? { headline: message[0], subline: message[1] } : null,
     stats,
     chip: show('chip') && topSubject ? topSubject : null,
-    tablet: topSubject,
-    quote: kind === 'words' ? { text: QUOTES[studio.quote % QUOTES.length] } : null,
-    figure: kind === 'naam' && lifetime.a ? { value: fmt(lifetime.a), caption: 'classes attended' } : null,
+    tablet: studio.metrics.naam && kind === 'naam' ? null : topSubject,
+    quote: kind === 'words' && !studio.metrics.words ? { text: QUOTES[studio.quote % QUOTES.length] } : null,
+    figure: kind === 'naam' && show('daysChanted') && lifetime.a ? { value: fmt(lifetime.a), caption: 'classes attended' } : null,
     footer: [[{ text: 'Tracked with' }], [{ text: 'SmartAttend', bold: true }]],
     sampleData: state.sampleData === true,
     mainMetric,

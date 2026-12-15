@@ -77,15 +77,18 @@
 .nj-tiles { display: grid; gap: 8px; }
 .nj-styles, .nj-sizes { grid-template-columns: repeat(3, 1fr); }
 .nj-tiles button {
-  display: grid; justify-items: center; gap: 6px; padding: 8px 6px 9px;
-  background: var(--nj-panel); border: 1px solid transparent; border-radius: 14px;
+  display: grid; justify-items: center; gap: 7px; padding: 0;
+  background: none; border: 0; border-radius: 0;
   color: #fff; font: inherit; cursor: pointer;
 }
-.nj-tiles button[aria-pressed="true"] { border-color: #fff; background: rgba(255, 255, 255, 0.1); }
+.nj-styles button[aria-pressed="true"] .nj-swatch { border-color: rgba(255, 255, 255, 0.72); }
 .nj-tiles em { font-style: normal; font-size: 13px; font-weight: 600; }
-.nj-swatch { width: 100%; height: 58px; border-radius: 14px; display: grid; place-items: center; }
+.nj-swatch { width: 100%; height: 58px; border-radius: 14px; display: grid; place-items: center; border: 1px solid transparent; }
 .nj-swatch b { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 20px; color: #fff; mix-blend-mode: difference; }
-.nj-ratio { height: 58px; display: grid; place-items: center; font-size: 11px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.8); }
+.nj-sizes button { display: grid; place-items: center; height: 34px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 10px; background: none; }
+.nj-sizes button span { font-size: 11.5px; font-weight: 600; color: rgba(255, 255, 255, 0.72); font-variant-numeric: tabular-nums; letter-spacing: 0.2px; }
+.nj-sizes button[aria-pressed="true"] { border-color: rgba(255, 255, 255, 0.78); }
+.nj-sizes button[aria-pressed="true"] span { color: #fff; }
 
 .nj-accents { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
 .nj-accents::-webkit-scrollbar { display: none; }
@@ -97,7 +100,7 @@
 .nj-accents button[aria-pressed="true"] em { color: #fff; }
 
 .nj-panel { background: var(--nj-panel); border-radius: 16px; overflow: hidden; }
-.nj-name { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--nj-line); }
+.nj-name { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 12px 14px; }
 .nj-name span { grid-column: 1 / -1; font-size: 12px; color: rgba(255, 255, 255, 0.6); }
 .nj-name input { min-width: 0; width: 100%; background: none; border: 0; color: #fff; font: inherit; font-size: 15px; padding: 2px 0; }
 .nj-name input:focus { outline: none; }
@@ -113,29 +116,27 @@
 .nj-row input:checked + .nj-switch::after { transform: translateX(20px); }
 .nj-row.is-blocked { opacity: 0.45; }
 
-.nj-select select, .nj-range input { min-width: 0; box-sizing: border-box;
-  width: 100%; appearance: none; background: var(--nj-panel); border: 1px solid transparent;
-  color: #fff; font: inherit; font-size: 15px; padding: 12px 14px; border-radius: 14px;
-}
-.nj-select select:focus, .nj-range input:focus { outline: none; border-color: rgba(255, 255, 255, 0.4); }
-.nj-range { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+.nj-setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); align-items: center; gap: 7px 10px; padding: 8px 14px; min-height: 39px; }
+.nj-setting + .nj-setting { border-top: 1px solid var(--nj-line); }
+.nj-setting > :is(label, span) { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.nj-setting svg { flex: none; opacity: .65; }
+.nj-setting :is(select, input, button) { min-width: 0; max-width: 100%; padding: 6px 7px; border-radius: 7px; border: 1px solid var(--nj-line); background: var(--nj-panel); color: #fff; color-scheme: dark; font: inherit; font-size: 12px; }
+.nj-setting button { justify-self: end; cursor: pointer; }
+.nj-setting button:disabled { opacity: .45; cursor: default; }
+.nj-words p { grid-column: 1 / -1; margin: 0 0 2px 24px; color: rgba(255,255,255,.67); font-size: 12px; line-height: 1.4; }
+.nj-row input:focus-visible + .nj-switch { outline: 2px solid #fff; outline-offset: 2px; }
 
 .nj-seg { display: grid; grid-template-columns: 1fr 1fr; background: rgba(255, 255, 255, 0.24); border-radius: 10px; padding: 2px; }
 .nj-seg button { border: 0; background: none; color: #fff; font: inherit; font-size: 13px; font-weight: 500; padding: 8px; border-radius: 8px; cursor: pointer; }
 .nj-seg button[aria-pressed="true"] { background: #fff; color: #111; }
 
-.nj-quote { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; background: var(--nj-panel); border-radius: 14px; padding: 12px 14px; }
-.nj-quote p { margin: 0; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 14px; line-height: 1.35; color: rgba(255, 255, 255, 0.9); }
-.nj-quote button { background: rgba(255, 255, 255, 0.14); border: 0; color: #fff; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
-.nj-note { margin: 0; font-size: 12px; line-height: 1.4; color: rgba(255, 255, 255, 0.45); }
-
-.nj-actions { position: relative; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--nj-bg); box-shadow: 0 -10px 18px rgba(11, 11, 15, 0.9); }
+.nj-actions { position: relative; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); background: transparent; box-shadow: none; }
 .nj-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.nj-pills button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 52px; border-radius: 26px; border: 0; background: rgba(255, 255, 255, 0.12); color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; min-width: 0; padding: 0 6px; }
+.nj-pills button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; border-radius: 23px; border: 0; background: transparent; color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; min-width: 0; padding: 0 6px; }
 .nj-pills button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nj-pills button svg { flex: 0 0 auto; }
-.nj-pills button:hover { background: rgba(255, 255, 255, 0.18); }
-.nj-pills .nj-primary { background: #fff; color: #111; }
+.nj-pills button:hover { background: rgba(255, 255, 255, 0.08); }
+.nj-pills .nj-primary { height: 52px; border-radius: 26px; background: #fff; color: #111; }
 .nj-pills .nj-primary:hover { background: #f2f2f2; }
 .nj-toast { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translate(-50%, 6px); background: rgba(120, 120, 128, 0.36); backdrop-filter: blur(8px); color: #fff; font-size: 15px; font-weight: 600; padding: 9px 16px; border-radius: 999px; opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease; }
 .nj-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
