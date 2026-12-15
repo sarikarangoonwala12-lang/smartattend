@@ -7,8 +7,15 @@ import { ACCENTS, accentHex, paletteFor } from './palette.js';
 const svg = (body, size = 19) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 const ICONS = {
+  shuffle: svg('<path d="M3 7h3c4.5 0 5.5 10 10 10h5m-4-4 4 4-4 4M3 17h3c4.5 0 5.5-10 10-10h5m-4-4 4 4-4 4"/>', 15),
+  name: svg('<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>', 16),
+  chip: svg('<path d="M5 5h8l6 6-8 8-6-6z"/><circle cx="9" cy="9" r="1"/>', 16),
+  daysChanted: svg('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4"/>', 16),
+  bestStreak: svg('<path d="M12 3c1 5 5 6 5 11a5 5 0 0 1-10 0c0-3 2-5 3-6 0 3 2 3 2 0z"/>', 16),
+  dailyAverage: svg('<path d="M4 4v16h16M8 16v-3m4 3V9m4 7V6"/>', 16),
   number: svg('<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>', 16),
-  words: svg('<path d="M4 5h16v12H9l-5 4zM8 10h8m-8 3h5"/>', 16),
+  words: svg('<path d="M4 6h13M4 12h16M4 18h9"/>', 16),
+  chevrons: svg('<path d="m7 10 5-5 5 5m-10 4 5 5 5-5"/>', 13),
   date: svg('<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16"/>', 16),
   close: svg('<path d="m6 6 12 12M18 6 6 18"/>', 19),
   save: svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>', 17),
@@ -17,6 +24,12 @@ const ICONS = {
 };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dateLabel = (date) => {
+  const [year, month, day] = date.split('-');
+  return `${Number(day)} ${MONTH_SHORT[Number(month) - 1]} ${year}`;
+};
 
 const TOGGLES = ['chip', 'date', 'daysChanted', 'bestStreak', 'dailyAverage'];
 
@@ -103,32 +116,36 @@ export function openJourney({ state, subjects, today }) {
         <section class="nj-group">
           <h3>Size</h3>
           <div class="nj-tiles nj-sizes">
-            ${Object.entries(FORMATS).map(([id, f]) => `<button type="button" data-format="${id}" aria-pressed="${id === studio.format}" aria-label="${esc(f.label)} ${f.ratio}" title="${esc(f.label)}"><span>${f.ratio}</span></button>`).join('')}
+            ${Object.entries(FORMATS).map(([id, f]) => `<button type="button" data-format="${id}" aria-pressed="${id === studio.format}" aria-label="${esc(f.label)} ${f.ratio}" title="${esc(f.label)}"><i class="nj-size-mark" aria-hidden="true" style="aspect-ratio:${f.w}/${f.h}"></i><span class="nj-size-copy"><em>${f.label}</em><small>${f.ratio}</small></span></button>`).join('')}
           </div>
         </section>
 
         <section class="nj-group">
           <h3>This Card</h3>
           <div class="nj-panel">
+            <div class="nj-setting nj-name-row">
+              <label for="nj-name">${ICONS.name} Your Name</label>
+              <div class="nj-name-entry"><input id="nj-name" type="text" maxlength="30" data-field="name" placeholder="Optional" value="${esc(studio.name)}"><output data-name-count>0/30</output></div>
+            </div>
             <div class="nj-setting">
-              <label for="nj-metric">${ICONS.number} Main Number</label>
-              <select id="nj-metric" data-field="metric"></select>
+              <span id="nj-metric-label">${ICONS.number} Main Number</span>
+              <details class="nj-metric">
+                <summary aria-labelledby="nj-metric-label nj-metric-value"><span id="nj-metric-value" data-metric-value></span>${ICONS.chevrons}</summary>
+                <div class="nj-metric-menu" role="group" aria-label="Main Number choices" data-metric-menu></div>
+              </details>
             </div>
             <div class="nj-setting nj-words">
               <span>${ICONS.words} Words</span>
-              <button type="button" data-command="next-quote" aria-label="Next words">Next</button>
-              <p data-quote aria-live="polite"></p>
+              <button type="button" data-command="next-quote" aria-label="Next words">${ICONS.shuffle}<span>Next</span></button>
             </div>
             <div class="nj-setting">
               <label for="nj-until">${ICONS.date} Progress Up To</label>
-              <input id="nj-until" type="date" data-field="until" value="${studio.cards[studio.kind].until}" max="${today}">
+              <div class="nj-date-pill">
+                <span data-date-label aria-hidden="true">${dateLabel(studio.cards[studio.kind].until)}</span>
+                <input id="nj-until" type="date" data-field="until" value="${studio.cards[studio.kind].until}" max="${today}">
+              </div>
             </div>
           </div>
-        </section>
-
-        <section class="nj-group">
-          <h3>Your Name</h3>
-          <label class="nj-panel nj-name"><input type="text" aria-label="Your Name" maxlength="30" data-field="name" placeholder="Add your name (optional)" value="${esc(studio.name)}"><output data-name-count>0/30</output></label>
         </section>
 
         <section class="nj-group">
@@ -280,7 +297,7 @@ export function openJourney({ state, subjects, today }) {
     $('[data-rows]').innerHTML = TOGGLES.map((el) => {
       const on = !studio.hidden.includes(el);
       const blocked = !elements.includes(el) && !(el === 'daysChanted' && elements.includes('lifetime'));
-      return `<label class="nj-row${blocked ? ' is-blocked' : ''}"><span>${esc(ELEMENT_TITLES[el])}</span>
+      return `<label class="nj-row${blocked ? ' is-blocked' : ''}"><span>${ICONS[el]}${esc(ELEMENT_TITLES[el])}</span>
         <input type="checkbox" data-toggle="${el}" ${on && !blocked ? 'checked' : ''} ${blocked ? 'disabled' : ''}>
         <i class="nj-switch" aria-hidden="true"></i></label>`;
     }).join('');
@@ -288,15 +305,17 @@ export function openJourney({ state, subjects, today }) {
 
   function renderSelectors() {
     const kind = studio.kind;
-    const sel = $('[data-field="metric"]');
     const defaultLabel = kind === 'naam' ? 'Subject name' : kind === 'words' ? 'Quote' : '';
     const selected = studio.metrics[kind] || (defaultLabel ? '' : KIND_METRICS[kind][0]);
-    sel.innerHTML = (defaultLabel ? `<option value="">${defaultLabel}</option>` : '') + KIND_METRICS[kind].map((id) => `<option value="${id}">${METRIC_TITLES[id]}</option>`).join('');
-    sel.value = selected;
-    $('[data-field="until"]').value = studio.cards[kind].until;
+    const choices = KIND_METRICS[kind].map((id) => [id, METRIC_TITLES[id]]);
+    if (defaultLabel) choices.unshift(['', defaultLabel]);
+    $('[data-metric-value]').textContent = choices.find(([id]) => id === selected)?.[1] || defaultLabel;
+    $('[data-metric-menu]').innerHTML = choices.map(([id, label]) => `<button type="button" data-metric-option="${id}" ${id === selected ? 'aria-current="true"' : ''}><span aria-hidden="true">${id === selected ? '✓' : ''}</span>${esc(label)}</button>`).join('');
+    const until = studio.cards[kind].until;
+    $('[data-field="until"]').value = until;
+    $('[data-date-label]').textContent = dateLabel(until);
     $('[data-only="chart"]').hidden = kind !== 'chart';
     $('[data-command="next-quote"]').disabled = studio.format === 'square' && kind !== 'words';
-    $('[data-quote]').textContent = QUOTES[studio.quote % QUOTES.length];
     $('[data-name-count]').textContent = `${studio.name.length}/30`;
   }
 
@@ -347,8 +366,18 @@ export function openJourney({ state, subjects, today }) {
   }
 
   dlg.addEventListener('click', async (e) => {
+    const menu = $('.nj-metric');
+    if (menu.open && !menu.contains(e.target)) menu.open = false;
     const t = e.target.closest('button, .nj-slide');
     if (!t) return;
+    if ('metricOption' in t.dataset) {
+      const value = t.dataset.metricOption;
+      studio.metrics[studio.kind] = value;
+      menu.open = false;
+      menu.querySelector('summary').focus({ preventScroll: true });
+      refresh({ motion: true });
+      return;
+    }
     if (t.dataset.command === 'close') { dlg.close(); return; }
     if (t.dataset.command === 'next-quote') { studio.quote = (studio.quote + 1 + Math.floor(Math.random() * (QUOTES.length - 1))) % QUOTES.length;
       if (studio.kind === 'words') delete studio.metrics.words;
@@ -386,7 +415,6 @@ export function openJourney({ state, subjects, today }) {
       paintPreviews({ motion: true });
       return;
     }
-    if (el.dataset.field === 'metric') { studio.metrics[studio.kind] = el.value; refresh({ motion: true }); return; }
     if (el.dataset.field === 'until') { studio.cards[studio.kind].until = el.value || today; refresh({ motion: true }); return; }
   });
 
@@ -396,6 +424,13 @@ export function openJourney({ state, subjects, today }) {
       $('[data-name-count]').textContent = `${studio.name.length}/30`;
       paintPreviews({ motion: true });
     }
+  });
+
+  $('.nj-metric').addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !$('.nj-metric').open) return;
+    event.preventDefault();
+    $('.nj-metric').open = false;
+    $('.nj-metric summary').focus();
   });
 
   const carousel = $('.nj-carousel');

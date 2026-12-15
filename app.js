@@ -286,7 +286,15 @@ export function mount(root, storage, opts = {}) {
     const subs = subjects();
     return `<div class="sa-view"><div class="sa-h"><h2 style="font-size:28px">Subjects</h2><button class="sa-btn primary sm" data-act="sheet" data-t="subject">${ic('plus', 18)}Add subject</button></div>
       <p class="small muted" style="margin-bottom:var(--s4)">${esc(semName())} \u00b7 ${subs.length} subjects \u00b7 ${subs.reduce((a, s) => a + (+s.credits || 0), 0)} credits</p>
-      ${subs.length ? `<div class="sa-rows">${subs.map(subjectRow).join('')}</div>` : empty('No subjects in this semester', 'Add subjects with their code, credits and faculty.', '<button class="sa-btn primary" data-act="sheet" data-t="subject">Add a subject</button>')}${subs.length ? `<button type="button" class="sa-btn primary sm block sa-share-btn" data-act="shareOpen">${ic('share', 18)}Share your journey</button>` : ''}</div>`;
+      ${subs.length ? `<div class="sa-rows">${subs.map(subjectRow).join('')}</div>` : empty('No subjects in this semester', 'Add subjects with their code, credits and faculty.', '<button class="sa-btn primary" data-act="sheet" data-t="subject">Add a subject</button>')}${subs.length ? `<button type="button" class="sa-journey-entry" data-act="shareOpen" aria-label="Share your journey" aria-describedby="sa-journey-entry-caption">
+        <svg class="sa-journey-entry-art" viewBox="0 0 96 80" aria-hidden="true" focusable="false">
+          <g transform="rotate(-14 26 41)"><rect x="6" y="9" width="41" height="63" rx="8" fill="#605028" stroke="#a98e48" stroke-opacity=".65"/><circle cx="26" cy="34" r="9" fill="none" stroke="#f4db9a" stroke-width="1.5" stroke-dasharray="1 2.6"/><path d="M15 48h22m-18 7h14" stroke="#d2c2a0" stroke-width="2.7" stroke-linecap="round"/></g>
+          <g transform="rotate(14 70 41)"><rect x="49" y="9" width="41" height="63" rx="8" fill="#191820" stroke="#91816b" stroke-opacity=".61"/><circle cx="70" cy="34" r="9" fill="none" stroke="#eee5d9" stroke-width="1.5" stroke-dasharray="1 2.6"/><path d="M59 48h22m-18 7h14" stroke="#ddd7d2" stroke-width="2.7" stroke-linecap="round"/></g>
+          <g><rect x="28" y="8" width="40" height="63" rx="8" fill="#ffd54c" stroke="#ffe589"/><circle cx="48" cy="33" r="9" fill="none" stroke="#fff1b4" stroke-width="1.5" stroke-dasharray="1 2.6"/><path d="M38 47h20m-16 7h12" stroke="#fff4cf" stroke-width="2.7" stroke-linecap="round"/></g>
+        </svg>
+        <span class="sa-journey-entry-copy"><span class="sa-journey-entry-title">Share Your<br>Journey</span><span class="sa-journey-entry-caption" id="sa-journey-entry-caption">Make a card that might inspire someone to begin.</span></span>
+        <svg class="sa-journey-entry-arrow" width="14" height="18" viewBox="0 0 14 18" aria-hidden="true" focusable="false"><path d="m4 4 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>` : ''}</div>`;
   }
   function vSubjectDetail() {
     const s = subj(ui.subj); if (!s) { ui.subj = null; return vSubjects(); }
