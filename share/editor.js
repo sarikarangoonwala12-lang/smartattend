@@ -131,7 +131,7 @@ export function openJourney({ state, subjects, today }) {
         <section class="nj-group">
           <h3>Accent</h3>
           <div class="nj-accents" role="group" aria-label="Accent colour">
-            <button type="button" data-accent="custom" aria-pressed="${studio.accent === "custom"}" aria-label="Custom colour" title="Custom colour" style="--dot:${customHex()}"><i></i><em>Custom</em></button>
+            <button type="button" data-accent="custom" aria-pressed="${studio.accent === 'custom'}" aria-label="Custom colour" title="Custom colour" style="--dot:${customHex()}"><i></i><em>Custom</em></button>
             <input type="color" data-custom-accent value="${customHex()}" aria-label="Custom accent colour" hidden>
             ${ACCENTS.map(([id, label, hex]) => `<button type="button" data-accent="${id}" aria-pressed="${id === studio.accent}" aria-label="${esc(label)}" title="${esc(label)}" style="--dot:${hex || accentHex('theme')}"><i></i><em>${esc(label)}</em></button>`).join('')}
           </div>
@@ -350,7 +350,7 @@ export function openJourney({ state, subjects, today }) {
   function refresh({ previews = true, motion = false, colour = false } = {}) {
     $$('[data-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === studio.style)));
     $$('[data-format]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.format === studio.format)));
-    $$('[data-accent]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.accent === studio.accent)));
+    $$$('[data-accent]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.accent === studio.accent)));
     $$('[data-trend]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.trend === (studio.cards[studio.kind].trend || 'daily'))));
     $$('.nj-slide').forEach((b) => b.setAttribute('aria-current', String(b.dataset.kind === studio.kind)));
     $$('[data-dot]').forEach((d) => d.setAttribute('data-active', String(d.dataset.dot === studio.kind)));
@@ -473,7 +473,7 @@ export function openJourney({ state, subjects, today }) {
       studio.accent = 'custom';
       const dot = $('[data-accent="custom"]');
       if (dot) dot.style.setProperty('--dot', studio.customAccent);
-      $('[data-accent]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.accent === studio.accent)));
+      $$('[data-accent]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.accent === studio.accent)));
       paintPreviews({ colour: true });
       return;
     }
