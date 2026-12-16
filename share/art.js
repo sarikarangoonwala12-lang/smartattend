@@ -823,6 +823,8 @@ export function paintCard(ctx, card, opts = {}) {
     while (total(list) > avail && guard++ < 14) {
       // shrink the figure to fit before anything is dropped
       const over = total(list) - avail;
+      // the recap gives up its badge row before it gives up ring size
+      if (card.kind === 'recap') { const badge = list.find((b) => b.priority === 2); if (badge) { list = list.filter((b) => b !== badge); continue; } }
       const minFig = Math.max(format === 'square' ? 48 : 60, cw * (format === 'square' ? 0.17 : 0.32));
       const shrinkable = list.find((b) => b.visual && b.priority <= 3 && b.h - over >= minFig);
       if (shrinkable) { shrinkable.h = Math.max(minFig, shrinkable.h - over - 10); continue; }
@@ -861,17 +863,15 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
   }
 
   if (kind === 'recap' && d.tablet) {
-    const tsize = t.hero * 0.62 * scale;
-    const tf2 = font(tsize, SERIF, 400);
-    const tlines = wrap(ctx, d.tablet, w, tf2, 0, 2);
-    const th = tlines.length * tsize * 1.3 + 26;
+    const tfit = fitNumber(ctx, d.tablet, t.hero * 0.62 * scale, w, SERIF, 400);
+    const th = tfit.size * 1.2 + 26;
     out.title = {
       h: th,
       draw: (x, y) => {
         let ty = y + 6;
         ornament(ctx, x + w / 2, ty, pal, Math.min(w, 150));
         ty += 12;
-        tlines.forEach((line, i) => drawText(ctx, line, x + w / 2, ty + tsize * (0.9 + i * 1.3), { f: tf2, color: pal.ink, align: 'center' }));
+        drawText(ctx, d.tablet, x + w / 2, ty + tfit.size * 0.9, { f: tfit.font, color: pal.ink, align: 'center' });
       },
     };
   }
