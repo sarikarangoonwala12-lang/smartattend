@@ -296,6 +296,12 @@ function chipWidth(ctx, text, maxW, scale) {
 
 function statsPanel(ctx, stats, x, y, w, pal, scale, type) {
   if (!stats.length) return 0;
+  // a single stat sizes to itself instead of stretching across the whole card
+  if (stats.length === 1) {
+    const ww = w * 0.42;
+    x = x + (w - ww) / 2;
+    w = ww;
+  }
   const shrink = stats.length > 3 ? 0.85 : 1;
   const s = scale * shrink;
   const padV = 12 * s, padH = 4 * s;
