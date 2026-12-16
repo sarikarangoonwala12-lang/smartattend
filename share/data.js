@@ -69,7 +69,7 @@ export const KIND_ELEMENTS = {
   chart: ['message', 'chip', 'date', 'dailyAverage', 'daysChanted', 'bestDay'],
   rhythm: ['message', 'chip', 'date', 'dailyAverage', 'daysChanted', 'bestDay'],
   year: ['message', 'chip', 'date', 'lifetime', 'bestStreak'],
-  recap: ['message', 'date', 'overall', 'lifetime', 'bestStreak', 'daysChanted', 'dayGoal'],
+  recap: ['message', 'date', 'overall', 'lifetime', 'bestStreak', 'daysChanted'],
 };
 
 export const ELEMENT_TITLES = {
@@ -260,7 +260,7 @@ export function snapshot(state, subs, studio, kind) {
   const todayRow = logged.get(until) || { a: 0, c: 0 };
   const dayIsToday = until === ymd(new Date());
   // semester name and academic year come from the app's own semester list and the record dates
-  const semName = (() => { try { const s = state.semesters && state.semesters[state.sem]; return (s && s.name) || ''; } catch (e) { return ''; } })();
+  const semName = (() => { try { const list = state.semesters || []; const i = Number.isInteger(state.sem) ? state.sem : 0; const s = list[i] || list[0]; return (s && s.name) || ''; } catch (e) { return ''; } })();
   const yearLabel = (() => { const a = dailies[0] && dailies[0].date; if (!a) return ''; const y1 = String(a).slice(0, 4); const y2 = String(until).slice(0, 4); return y1 === y2 ? y1 : y1 + '-' + y2.slice(2); })();
 
   // the subject the reader shows up for: most classes attended
