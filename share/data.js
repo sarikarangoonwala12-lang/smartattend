@@ -288,7 +288,7 @@ export function snapshot(state, subs, studio, kind) {
     dailyAverage: 'a day, on average',
     bestDay: bestDayDate ? `on my best day, ${dateText(bestDayDate)}` : '',
     dayCount: dayIsToday ? 'today' : `on ${dateText(until)}`,
-    centre: { value: subPct != null ? subPct + '%' : '—' },
+    dayGoal: target != null ? `of the ${target}% target${dayIsToday ? ' today' : ' on ' + dateText(until)}` : '',
     currentStreak: `${unit(run, 'day', 'days')} in a row`,
     bestStreak: `${unit(bestRun, 'day', 'days')} in a row, my longest streak`,
     recentDays: `${unit(practice.filter((d) => d.a).length, 'day', 'days')} of classes in the last 4 weeks`,
@@ -331,7 +331,7 @@ export function snapshot(state, subs, studio, kind) {
         aspect: 1,
         maxH: 168,
         progress: target != null && subPct != null ? Math.min(1, subPct / target) : 1,
-        centre: { value: subPct != null ? subPct + '%' : '—', caption: target != null ? `of the ${target}% target` : 'attendance' },
+        centre: { value: subPct != null ? subPct + '%' : '—' },
       };
     }
     if (kind === 'chart') return card.trend === 'total' ? { type: 'line', aspect: 2.1, maxH: 160, values: chartSeries } : { type: 'pills', aspect: 2.1, maxH: 160, values: chartSeries };
