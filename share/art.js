@@ -23,8 +23,19 @@ export const TYPE = {
 
 export const KIND_BLOBS = { journey: 0, milestone: 1, day: 1, practice: 2, words: 0, naam: 2, chart: 1, rhythm: 2, year: 0 };
 
-const SERIF = 'Georgia, "Times New Roman", "DejaVu Serif", serif';
-const SANS = 'system-ui, "Segoe UI", Roboto, Arial, "DejaVu Sans", sans-serif';
+const BASE_SERIF = 'Georgia, "Times New Roman", "DejaVu Serif", serif';
+const BASE_SANS = 'system-ui, "Segoe UI", Roboto, Arial, "DejaVu Sans", sans-serif';
+
+// Typography combos. Classic is the system pairing the cards shipped with; the other two use
+// the Fraunces and DM Sans files the site already serves from share/fonts, with system fallbacks.
+export const TYPEFACES = {
+  classic: { serif: BASE_SERIF, sans: BASE_SANS },
+  fraunces: { serif: '"SA Fraunces", ' + BASE_SERIF, sans: '"SA DM Sans", ' + BASE_SANS },
+  modern: { serif: '"SA DM Sans", ' + BASE_SANS, sans: '"SA DM Sans", ' + BASE_SANS },
+};
+
+let SERIF = TYPEFACES.classic.serif;
+let SANS = TYPEFACES.classic.sans;
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -568,6 +579,9 @@ export function paintCard(ctx, card, opts = {}) {
   const m = MARGINS[format];
   const t = TYPE[format];
   const pal = paletteFor(card.style, card.accent);
+  const typeface = TYPEFACES[card.typeface] || TYPEFACES.classic;
+  SERIF = typeface.serif;
+  SANS = typeface.sans;
   const scale = opts.scale || 1;
   const px = opts.pixelScale || 1;
   const layer = opts.layer;
