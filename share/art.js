@@ -464,9 +464,10 @@ function progressRing(ctx, cx, cy, size, progress, pal, centre, layer) {
   }
   if (centre && layer !== 'visual') {
     const vs = size * 0.2;
-    drawText(ctx, centre.value, cx, cy - size * 0.025, { f: font(vs, SERIF, 300), color: pal.ink, align: 'center' });
+    const vy = cy - size * 0.025 + (centre.caption ? 0 : size * 0.075);
+    drawText(ctx, centre.value, cx, vy, { f: font(vs, SERIF, 300), color: pal.ink, align: 'center' });
     if (centre.caption) {
-      drawText(ctx, centre.caption, cx, cy - size * 0.025 + Math.max(9, size * 0.052) + 6, { f: font(Math.max(9, size * 0.052), SANS, 500), color: pal.inkSecondary, align: 'center' });
+      drawText(ctx, centre.caption, cx, vy + Math.max(9, size * 0.052) + 6, { f: font(Math.max(9, size * 0.052), SANS, 500), color: pal.inkSecondary, align: 'center' });
     }
   }
 }
@@ -627,8 +628,6 @@ export function paintCard(ctx, card, opts = {}) {
   const row = !centred;
 
   const blocks = buildBlocks(ctx, card, d, { pal, w: cw, t, scale, format, layer, recordVisual, avail });
-  // at 1:1 the naam card cannot hold the ring and the panel together; the figure wins
-  if (card.kind === 'naam' && format === 'square') blocks.stats = null;
 
   if (row) {
     // hero on the left, caption and chip in the column beside it, optional side figure.
@@ -730,7 +729,7 @@ export function paintCard(ctx, card, opts = {}) {
     while (total(list) > avail && guard++ < 14) {
       // shrink the figure to fit before anything is dropped
       const over = total(list) - avail;
-      const minFig = Math.max(60, cw * (format === 'square' ? 0.2 : 0.32));
+      const minFig = Math.max(format === 'square' ? 48 : 60, cw * (format === 'square' ? 0.17 : 0.32));
       const shrinkable = list.find((b) => b.visual && b.priority <= 3 && b.h - over >= minFig);
       if (shrinkable) { shrinkable.h = Math.max(minFig, shrinkable.h - over - 10); continue; }
       const droppable = list.filter((b) => b.priority <= 3);
