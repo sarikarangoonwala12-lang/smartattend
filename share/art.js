@@ -628,6 +628,8 @@ export function paintCard(ctx, card, opts = {}) {
   const row = !centred;
 
   const blocks = buildBlocks(ctx, card, d, { pal, w: cw, t, scale, format, layer, recordVisual, avail });
+  // at 1:1 the naam card cannot hold the ring and the panel together; the figure wins
+  if (card.kind === 'naam' && format === 'square') blocks.stats = null;
 
   if (row) {
     // hero on the left, caption and chip in the column beside it, optional side figure.
@@ -731,7 +733,7 @@ export function paintCard(ctx, card, opts = {}) {
       const over = total(list) - avail;
       const minFig = Math.max(format === 'square' ? 48 : 60, cw * (format === 'square' ? 0.17 : 0.32));
       const shrinkable = list.find((b) => b.visual && b.priority <= 3 && b.h - over >= minFig);
-      if (shrinkable) { shrinkable.h = Math.max(minFig, shrinkable.h - over - 10); continue; }
+      if (shrinkable) { shrinkable.h = Math.max(minFig, shrinkable.h - over - (format === 'square' ? 0 : 10)); continue; }
       const droppable = list.filter((b) => b.priority <= 3);
       if (!droppable.length) break;
       const victim = droppable.reduce((a, b) => (b.h > a.h ? b : a));
