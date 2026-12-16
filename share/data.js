@@ -385,7 +385,7 @@ export function snapshot(state, subs, studio, kind) {
     message: message ? { headline: message[0], subline: message[1] } : null,
     stats,
     // the naam card prints the subject large as its tablet, so the chip would repeat it
-    chip: show('chip') && topSubject && !(kind === 'naam' && !studio.metrics.naam) ? topSubject : null,
+    chip: show('chip') && topSubject && kind !== 'recap' && !(kind === 'naam' && !studio.metrics.naam) ? topSubject : null,
     tablet: studio.metrics.naam && kind === 'naam' ? null : topSubject,
     quote: kind === 'words' && !studio.metrics.words ? { text: QUOTES[studio.quote % QUOTES.length] } : null,
     figure: kind === 'naam' && show('daysChanted') && lifetime.a ? { value: fmt(lifetime.a), caption: `${lifetime.a === 1 ? 'class' : 'classes'} attended` } : null,
