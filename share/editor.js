@@ -1,7 +1,7 @@
 // Share Your Journey — the studio sheet.
 // Nine templates, three styles, eight accents, three sizes, per-card details.
 import { KINDS, KIND_METRICS, KIND_ELEMENTS, ELEMENT_TITLES, METRIC_TITLES, QUOTES, newStudio, snapshot } from './data.js';
-import { FORMATS, TYPEFACES, paintCard, exportCard } from './art.js';
+import { BACKGROUNDS, FORMATS, TYPEFACES, paintCard, exportCard } from './art.js';
 import { ACCENTS, accentHex, paletteFor, parseHex, toHex } from './palette.js';
 
 console.info('[SmartAttend] share editor v143');
@@ -53,6 +53,18 @@ const mixHex = (a, b, t) => {
   const A = parseHex(a), B = parseHex(b);
   return toHex([0, 1, 2].map((i) => A[i] + (B[i] - A[i]) * t));
 };
+const bgSwatch = (id, pal) => {
+  const base = pal.base;
+  const a = pal.accent;
+  const e = pal.accentEnd;
+  if (id === 'solid') return base;
+  if (id === 'radial') return `radial-gradient(circle at 74% 16%, ${a} 0%, ${base} 62%)`;
+  if (id === 'mesh') return `radial-gradient(circle at 18% 16%, ${a} 0%, transparent 52%), radial-gradient(circle at 84% 30%, ${e} 0%, transparent 50%), radial-gradient(circle at 30% 88%, ${a} 0%, transparent 48%), ${base}`;
+  if (id === 'paper') return `repeating-linear-gradient(0deg, rgba(255,255,255,.10) 0 1px, transparent 1px 7px), ${base}`;
+  if (id === 'pattern') return `radial-gradient(circle, rgba(255,255,255,.28) 1px, transparent 1.4px) 0 0 / 12px 12px, ${base}`;
+  return `linear-gradient(150deg, ${e} 0%, ${base} 58%, ${a} 100%)`;
+};
+
 const relLum = (hex) => {
   const [r, g, b] = parseHex(hex).map((v) => {
     const c = v / 255;
@@ -102,6 +114,7 @@ export function openJourney({ state, subjects, today }) {
     style: studio.style,
     accent: studio.accent === 'custom' ? customHex() : accentHex(studio.accent),
     typeface: studio.typeface || 'classic',
+    background: studio.background || 'gradient',
     data: snapshot(state, subjects, studio, kind),
     icon,
   });
@@ -139,6 +152,13 @@ export function openJourney({ state, subjects, today }) {
           <h3>Type</h3>
           <div class="nj-tiles nj-styles">
             ${TYPES.map(([id, label]) => `<button type="button" data-typeface="${id}" aria-pressed="${(studio.typeface || 'classic') === id}"><span class="nj-swatch" style="background:rgba(255,255,255,.06)"><b style="font-family:${TYPEFACES[id].serif}">Aa</b></span><em>${label}</em></button>`).join('')}
+          </div>
+        </section>
+
+        <section class="nj-group">
+          <h3>Background</h3>
+          <div class="nj-tiles nj-styles">
+            ${BACKGROUNDS.map(([id, label]) => `<button type="button" data-background="${id}" aria-pressed="${(studio.background || 'gradient') === id}"><span class="nj-swatch" style="background:${bgSwatch(id, paletteFor(studio.style, studio.accent === 'custom' ? customHex() : accentHex(studio.accent)))}"></span><em>${label}</em></button>`).join('')}
           </div>
         </section>
 
@@ -365,6 +385,7 @@ export function openJourney({ state, subjects, today }) {
     $$('[data-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === studio.style)));
     $$('[data-format]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.format === studio.format)));
     $$('[data-typeface]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.typeface === (studio.typeface || 'classic'))));
+    $$('[data-background]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.background === (studio.background || 'gradient'))));
     $$('[data-accent]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.accent === studio.accent)));
     $$('[data-trend]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.trend === (studio.cards[studio.kind].trend || 'daily'))));
     $$('.nj-slide').forEach((b) => b.setAttribute('aria-current', String(b.dataset.kind === studio.kind)));
@@ -462,6 +483,12 @@ export function openJourney({ state, subjects, today }) {
           toast('Saved to your downloads');
         }
       } catch (err) { toast('Sharing is not available here.'); }
+      return;
+    }
+    if (t.dataset.background) {
+      if (studio.background === t.dataset.background) return;
+      studio.background = t.dataset.background;
+      refresh({ motion: true });
       return;
     }
     if (t.dataset.typeface) {
