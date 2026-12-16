@@ -81,6 +81,8 @@ function iconTile() {
 
 export function openJourney({ state, subjects, today }) {
   const studio = newStudio(today);
+  // custom accent: any hex the picker hands back, derived the same deterministic way
+  const customHex = () => studio.customAccent || '#A7A0F5';
   const previous = document.activeElement;
   const icon = iconTile();
 
@@ -92,7 +94,7 @@ export function openJourney({ state, subjects, today }) {
     kind,
     format: studio.format,
     style: studio.style,
-    accent: accentHex(studio.accent),
+    accent: studio.accent === 'custom' ? customHex() : accentHex(studio.accent),
     data: snapshot(state, subjects, studio, kind),
     icon,
   });
@@ -123,6 +125,8 @@ export function openJourney({ state, subjects, today }) {
           <h3>Style</h3>
           <div class="nj-tiles nj-styles">
             ${STYLES.map(([id, label]) => `<button type="button" data-style="${id}" aria-pressed="${id === studio.style}"><span class="nj-swatch" style="${styleSwatch(id)}"><b>Aa</b></span><em>${label}</em></button>`).join('')}
+            <button type="button" data-accent="custom" aria-pressed="${studio.accent === "custom"}" aria-label="Custom colour" title="Custom colour" style="--dot:${customHex()}"><i></i><em>Custom</em></button>
+            <input type="color" data-custom-accent value="${customHex()}" aria-label="Custom accent colour" hidden>
           </div>
         </section>
 
@@ -447,7 +451,7 @@ export function openJourney({ state, subjects, today }) {
     }
     if (t.dataset.style) { if (studio.style !== t.dataset.style) { studio.style = t.dataset.style; refresh({ motion: true, colour: true }); } return; }
     if (t.dataset.format) { if (studio.format === t.dataset.format) return; studio.format = t.dataset.format; if (studio.format === 'square') studio.hidden = [...new Set([...studio.hidden, 'message'])]; refresh({ motion: true }); return; }
-    if (t.dataset.accent) { if (studio.accent !== t.dataset.accent) { studio.accent = t.dataset.accent; refresh({ motion: true, colour: true }); } return; }
+    if (t.dataset.accent) { if (t.dataset.accent === 'custom') { const picker = $('[data-custom-accent]'); if (picker) picker.click(); } if (studio.accent !== t.dataset.accent) { studio.accent = t.dataset.accent; refresh({ motion: true, colour: true }); } return; }
     if (t.dataset.trend) { studio.cards[studio.kind].trend = t.dataset.trend; refresh({ motion: true }); return; }
     if (t.dataset.kind) { select(t.dataset.kind, { scroll: false }); return; }
   });
@@ -464,6 +468,15 @@ export function openJourney({ state, subjects, today }) {
   });
 
   dlg.addEventListener('input', (e) => {
+    if (e.target.hasAttribute('data-custom-accent')) {
+      studio.customAccent = e.target.value;
+      studio.accent = 'custom';
+      const dot = $('[data-accent="custom"]');
+      if (dot) dot.style.setProperty('--dot', studio.customAccent);
+      $('[data-accent]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.accent === studio.accent)));
+      paintPreviews({ colour: true });
+      return;
+    }
     if (e.target.dataset.field === 'name') {
       studio.name = e.target.value.slice(0, 30);
       $('[data-name-count]').textContent = `${studio.name.length}/30`;
