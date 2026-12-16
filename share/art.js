@@ -859,7 +859,7 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
     };
   }
 
-  if (kind === 'naam' && d.tablet) {
+  if (d.tablet && (kind === 'naam' || kind === 'recap')) {
     const chars = Array.from(d.tablet).length;
     const size = (t.hero * 0.86) * Math.max(0.46, Math.sqrt(12 / Math.max(12, chars))) * (chars > 12 ? 0.82 : 1) * scale;
     const f = font(size, SERIF, 400);
