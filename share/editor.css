@@ -125,7 +125,7 @@
 .nj-sizes button[aria-pressed="true"] :is(em, .nj-size-mark) { color: #fff; opacity: 1; }
 @media (max-width: 350px) { .nj-sizes button { gap: 6px; padding: 6px 7px; } .nj-size-slot { width: 20px; } .nj-size-mark { height: 18px; } .nj-size-copy em { font-size: 12px; } .nj-size-copy small { font-size: 10px; } }
 
-.nj-accents { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+.nj-accents { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 3px; }
 .nj-accents::-webkit-scrollbar { display: none; }
 .nj-accents button { touch-action: manipulation; display: grid; justify-items: center; gap: 4px; min-width: 0; background: none; border: 0; padding: 0; color: #fff; cursor: pointer; }
 .nj-accents i { width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent; display: grid; place-items: center; }
