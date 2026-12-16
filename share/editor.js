@@ -125,14 +125,14 @@ export function openJourney({ state, subjects, today }) {
           <h3>Style</h3>
           <div class="nj-tiles nj-styles">
             ${STYLES.map(([id, label]) => `<button type="button" data-style="${id}" aria-pressed="${id === studio.style}"><span class="nj-swatch" style="${styleSwatch(id)}"><b>Aa</b></span><em>${label}</em></button>`).join('')}
-            <button type="button" data-accent="custom" aria-pressed="${studio.accent === "custom"}" aria-label="Custom colour" title="Custom colour" style="--dot:${customHex()}"><i></i><em>Custom</em></button>
-            <input type="color" data-custom-accent value="${customHex()}" aria-label="Custom accent colour" hidden>
           </div>
         </section>
 
         <section class="nj-group">
           <h3>Accent</h3>
           <div class="nj-accents" role="group" aria-label="Accent colour">
+            <button type="button" data-accent="custom" aria-pressed="${studio.accent === "custom"}" aria-label="Custom colour" title="Custom colour" style="--dot:${customHex()}"><i></i><em>Custom</em></button>
+            <input type="color" data-custom-accent value="${customHex()}" aria-label="Custom accent colour" hidden>
             ${ACCENTS.map(([id, label, hex]) => `<button type="button" data-accent="${id}" aria-pressed="${id === studio.accent}" aria-label="${esc(label)}" title="${esc(label)}" style="--dot:${hex || accentHex('theme')}"><i></i><em>${esc(label)}</em></button>`).join('')}
           </div>
         </section>
