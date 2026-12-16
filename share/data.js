@@ -300,13 +300,14 @@ export function snapshot(state, subs, studio, kind) {
   };
 
   const show = (el) => !(studio.hidden || []).includes(el);
+  // the metric already shown as the hero never repeats in the stat strip
+  const mainMetric = studio.metrics[kind] || KIND_METRICS[kind][0];
   const stats = KIND_ELEMENTS[kind]
     .filter((el) => !['message', 'date', 'chip'].includes(el))
-    .filter((el) => show(el === 'lifetime' ? 'daysChanted' : el) && value[el] != null)
+    .filter((el) => el !== mainMetric && show(el === 'lifetime' ? 'daysChanted' : el) && value[el] != null)
     .slice(0, 4)
     .map((el) => ({ label: (Number(value[el]) === 1 && SINGULAR_LABEL[METRIC_TITLES[el]]) || METRIC_TITLES[el], value: value[el] }));
 
-  const mainMetric = studio.metrics[kind] || KIND_METRICS[kind][0];
   const message = show('message') && kind !== 'words' && studio.format !== 'square'
     ? [QUOTES[studio.quote % QUOTES.length], SUBLINES[studio.quote % SUBLINES.length]]
     : null;
