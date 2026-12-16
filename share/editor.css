@@ -225,3 +225,7 @@
   .nj-setting .nj-metric-menu button:hover { background: rgba(255,255,255,.10); }
   .nj-words [data-command="next-quote"]:hover:not(:disabled) { background: rgba(255,255,255,.19); }
 }
+
+/* Card typography faces, served from share/fonts (OFL). System stacks stay as fallbacks. */
+@font-face { font-family: "SA Fraunces"; src: url("fonts/fraunces.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "SA DM Sans"; src: url("fonts/dm-sans.woff2") format("woff2"); font-weight: 100 1000; font-display: swap; }
