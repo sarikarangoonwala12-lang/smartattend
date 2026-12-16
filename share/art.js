@@ -627,6 +627,8 @@ export function paintCard(ctx, card, opts = {}) {
   const row = !centred;
 
   const blocks = buildBlocks(ctx, card, d, { pal, w: cw, t, scale, format, layer, recordVisual, avail });
+  // at 1:1 the naam card cannot hold the ring and the panel together; the figure wins
+  if (card.kind === 'naam' && format === 'square') blocks.stats = null;
 
   if (row) {
     // hero on the left, caption and chip in the column beside it, optional side figure.
