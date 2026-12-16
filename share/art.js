@@ -718,7 +718,7 @@ export function paintCard(ctx, card, opts = {}) {
     push(blocks.hero, 9);
     if (card.kind !== 'day') push(blocks.message, 3);
     push(blocks.ornament, 4);
-    push(blocks.visual, card.kind === 'day' ? 9 : 1);
+    push(blocks.visual, card.kind === 'day' || card.kind === 'naam' ? 9 : 1); // the ring is the point of these two, never drop it
     if (card.kind === 'day') push(blocks.message, 3);
     push(blocks.stats, 7);
     const gap = t.gap;
