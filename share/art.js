@@ -148,7 +148,7 @@ function noiseTile() {
   return c;
 }
 
-function backdrop(ctx, w, h, pal, variant) {
+function backdropBase(ctx, w, h, pal, variant) {
   ctx.fillStyle = cssColor(pal.base);
   ctx.fillRect(0, 0, w, h);
 
@@ -191,6 +191,81 @@ function backdrop(ctx, w, h, pal, variant) {
   const s = 0.333;
   ctx.save();
   ctx.globalAlpha = pal.grainOpacity;
+  ctx.globalCompositeOperation = pal.isLight ? 'overlay' : 'multiply';
+  for (let y = 0; y < h; y += tile.height * s) {
+    for (let x = 0; x < w; x += tile.width * s) {
+      ctx.drawImage(tile, x, y, tile.width * s, tile.height * s);
+    }
+  }
+  ctx.restore();
+}
+
+export const BACKGROUNDS = [
+  ['gradient', 'Gradient'],
+  ['solid', 'Solid'],
+  ['radial', 'Radial'],
+  ['mesh', 'Mesh'],
+  ['paper', 'Paper'],
+  ['pattern', 'Pattern'],
+];
+
+// Gradient is the backdrop the cards shipped with; the other five are quieter variants of it.
+function backdrop(ctx, w, h, pal, variant, mode) {
+  if (!mode || mode === 'gradient') return backdropBase(ctx, w, h, pal, variant);
+  const long = Math.max(w, h);
+  ctx.fillStyle = cssColor(pal.base);
+  ctx.fillRect(0, 0, w, h);
+  if (mode === 'mesh' || mode === 'radial') {
+    const spots = mode === 'mesh'
+      ? [[0.18, 0.16, 0.95], [0.86, 0.3, 0.9], [0.28, 0.86, 0.85], [0.78, 0.92, 0.8]]
+      : [[0.74, 0.16, 1.05]];
+    ctx.save();
+    ctx.globalAlpha = mode === 'mesh' ? 0.42 : 0.5;
+    spots.forEach(([fx, fy, fr], i) => {
+      const cx = w * fx, cy = h * fy, rr2 = long * fr;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr2);
+      const col = cssColor(pal.blobs[i % pal.blobs.length]);
+      g.addColorStop(0, col);
+      g.addColorStop(1, col.replace(/rgba\(([^)]+),[^,]+\)$/, 'rgba($1,0)'));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    });
+    ctx.restore();
+    const vg = ctx.createRadialGradient(w / 2, h / 2, long * 0.4, w / 2, h / 2, long * 0.85);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,' + (pal.isLight ? 0.04 : 0.3) + ')');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, w, h);
+  }
+  if (mode === 'paper') {
+    ctx.save();
+    ctx.strokeStyle = withAlphaHex(pal.ink, pal.isLight ? 0.05 : 0.06);
+    ctx.lineWidth = 0.6;
+    for (let y = 6; y < h; y += 7) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (mode === 'pattern') {
+    ctx.save();
+    ctx.fillStyle = withAlphaHex(pal.ink, pal.isLight ? 0.06 : 0.07);
+    const step = Math.max(14, long * 0.045);
+    for (let y = step; y < h; y += step) {
+      for (let x = step; x < w; x += step) {
+        ctx.beginPath();
+        ctx.arc(x, y, 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  const tile = noiseTile();
+  const s = 0.333;
+  ctx.save();
+  ctx.globalAlpha = mode === 'paper' ? Math.min(1, pal.grainOpacity * 1.6) : pal.grainOpacity;
   ctx.globalCompositeOperation = pal.isLight ? 'overlay' : 'multiply';
   for (let y = 0; y < h; y += tile.height * s) {
     for (let x = 0; x < w; x += tile.width * s) {
@@ -593,7 +668,7 @@ export function paintCard(ctx, card, opts = {}) {
   ctx.save();
   ctx.scale(px, px);
   ctx.clearRect(0, 0, w, h);
-  if (shell) backdrop(ctx, w, h, pal, KIND_BLOBS[card.kind] != null ? KIND_BLOBS[card.kind] : 0);
+  if (shell) backdrop(ctx, w, h, pal, KIND_BLOBS[card.kind] != null ? KIND_BLOBS[card.kind] : 0, card.background);
 
   const left = m.lead, right = w - m.trail, cw = right - left;
   const d = card.data || {};
