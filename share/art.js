@@ -813,6 +813,7 @@ export function paintCard(ctx, card, opts = {}) {
     push(blocks.visual, card.kind === 'day' ? 9 : 1);
     if (card.kind === 'day') push(blocks.message, 3);
     push(blocks.stats, 7);
+    push(blocks.badges, 2);
     const gap = t.gap;
     const total = (list) => list.reduce((s, b) => s + b.h, 0) + gap * Math.max(0, list.length - 1);
     let list = stack.slice();
@@ -968,6 +969,38 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
         sl.forEach((line, i) => drawText(ctx, line, x + w / 2, yy + 11 * scale + i * 16.5 * scale, { f: sf, color: pal.inkSecondary, align: 'center' }));
       },
     };
+  }
+
+  if (d.badges && d.badges.length) {
+    const bf = font(9.5 * scale, SANS, 600);
+    const items = d.badges.slice(0, 3);
+    const pad = 7 * scale, bgap = 5 * scale;
+    const widths = items.map((b) => measure(ctx, b.label, bf, 0.3) + pad * 2 + 8 * scale);
+    const total = widths.reduce((acc, v) => acc + v, 0) + bgap * Math.max(0, items.length - 1);
+    const h = 20 * scale;
+    if (total <= w) {
+      out.badges = {
+        h,
+        draw: (x, y) => {
+          let bx = x + (w - total) / 2;
+          items.forEach((b, i) => {
+            const bw = widths[i];
+            rr(ctx, bx, y, bw, h, h / 2);
+            ctx.fillStyle = cssColor(pal.panelFill);
+            ctx.fill();
+            ctx.strokeStyle = withAlphaHex(pal.ink, 0.16);
+            ctx.lineWidth = 0.6;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(bx + pad + 2.2 * scale, y + h / 2, 2.2 * scale, 0, Math.PI * 2);
+            ctx.fillStyle = cssColor(pal.accent);
+            ctx.fill();
+            drawText(ctx, b.label, bx + pad + 7 * scale, y + h / 2 + 3.2 * scale, { f: bf, color: pal.inkSecondary });
+            bx += bw + bgap;
+          });
+        },
+      };
+    }
   }
 
   if (d.stats && d.stats.length) {
