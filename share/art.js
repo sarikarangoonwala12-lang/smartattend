@@ -726,6 +726,11 @@ export function paintCard(ctx, card, opts = {}) {
     let list = stack.slice();
     let guard = 0;
     while (total(list) > avail && guard++ < 14) {
+      // shrink the figure to fit before anything is dropped
+      const over = total(list) - avail;
+      const minFig = Math.max(90, cw * 0.32);
+      const shrinkable = list.find((b) => b.visual && b.priority <= 3 && b.h - over >= minFig);
+      if (shrinkable) { shrinkable.h = Math.max(minFig, shrinkable.h - over - 10); continue; }
       const droppable = list.filter((b) => b.priority <= 3);
       if (!droppable.length) break;
       const victim = droppable.reduce((a, b) => (b.h > a.h ? b : a));
@@ -738,7 +743,7 @@ export function paintCard(ctx, card, opts = {}) {
     const filled = used + extra * Math.max(0, list.length - 1);
     let cy = bodyTop + Math.max(0, (avail - filled) / 2);
     list.forEach((b, i) => {
-      if (content || b.visual) b.draw(left, cy, cw);
+      if (content || b.visual) b.draw(left, cy, cw, b.h);
       cy += b.h + (i < list.length - 1 ? blockGap : 0);
     });
   }
