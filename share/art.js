@@ -808,6 +808,7 @@ export function paintCard(ctx, card, opts = {}) {
     const stack = [];
     const push = (b, priority) => { if (b) stack.push({ ...b, priority, visual: b === blocks.visual }); };
     push(blocks.chip, 5);
+    push(blocks.title, 6);
     push(blocks.hero, 9);
     if (card.kind !== 'day') push(blocks.message, 3);
     push(blocks.ornament, 4);
@@ -859,7 +860,22 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
     };
   }
 
-  if (d.tablet && (kind === 'naam' || kind === 'recap')) {
+  if (kind === 'recap' && d.tablet) {
+    const tsize = t.hero * 0.62 * scale;
+    const tf2 = font(tsize, SERIF, 400);
+    const tlines = wrap(ctx, d.tablet, w, tf2, 0, 2);
+    const th = tlines.length * tsize * 1.3 + 26;
+    out.title = {
+      h: th,
+      draw: (x, y) => {
+        let ty = y + 6;
+        ornament(ctx, x + w / 2, ty, pal, Math.min(w, 150));
+        ty += 12;
+        tlines.forEach((line, i) => drawText(ctx, line, x + w / 2, ty + tsize * (0.9 + i * 1.3), { f: tf2, color: pal.ink, align: 'center' }));
+      },
+    };
+  }
+  if (kind === 'naam' && d.tablet) {
     const chars = Array.from(d.tablet).length;
     const size = (t.hero * 0.86) * Math.max(0.46, Math.sqrt(12 / Math.max(12, chars))) * (chars > 12 ? 0.82 : 1) * scale;
     const f = font(size, SERIF, 400);
