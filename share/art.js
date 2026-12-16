@@ -525,13 +525,13 @@ function mandala(ctx, cx, cy, side, weeks, pal) {
   ctx.restore();
 }
 
-function progressRing(ctx, cx, cy, size, progress, pal, centre, layer) {
+function progressRing(ctx, cx, cy, size, progress, pal, centre, layer, bold) {
   if (layer !== 'content') {
     const r = size / 2;
     glassDisc(ctx, cx, cy, r * 0.83, pal);
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
-    ctx.strokeStyle = withAlphaHex(pal.ink, 0.12);
+    ctx.strokeStyle = withAlphaHex(pal.ink, bold ? 0.17 : 0.12);
     ctx.lineWidth = size * 0.035;
     ctx.stroke();
     const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
@@ -541,9 +541,10 @@ function progressRing(ctx, cx, cy, size, progress, pal, centre, layer) {
     ctx.shadowColor = cssColor(pal.accent);
     ctx.shadowBlur = size * 0.08;
     ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.86, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(progress, 0, 1));
+    const shown = bold ? clamp(progress, 0, 1) * 0.965 : clamp(progress, 0, 1);
+    ctx.arc(cx, cy, r * 0.86, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * shown);
     ctx.strokeStyle = g;
-    ctx.lineWidth = size * 0.035;
+    ctx.lineWidth = size * (bold ? 0.06 : 0.035);
     ctx.lineCap = 'round';
     ctx.stroke();
     ctx.restore();
@@ -941,7 +942,7 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
         if (layer === 'visual' && v.type === 'mandala') return;
         if (layer === 'visual') recordVisual(v.type === 'ring' ? cx - s / 2 : x, y, v.type === 'ring' ? s : W, s);
         if (v.type === 'mandala') mandala(ctx, cx, y + s / 2, s, v.weeks, pal);
-        else if (v.type === 'ring') progressRing(ctx, cx, y + s / 2, s, v.progress, pal, v.centre, layer);
+        else if (v.type === 'ring') progressRing(ctx, cx, y + s / 2, s, v.progress, pal, v.centre, layer, v.bold);
         else if (v.type === 'pills') pillBars(ctx, x, y, W, s, v.values, pal);
         else if (v.type === 'line') growthLine(ctx, x, y + 4, W, s - 8, v.values, pal);
         else if (v.type === 'weekday') weekdayBars(ctx, x, y, W, s - 22, v.days, pal);
