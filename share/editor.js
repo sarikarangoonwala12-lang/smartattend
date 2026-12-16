@@ -365,7 +365,7 @@ export function openJourney({ state, subjects, today }) {
     $$('[data-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === studio.style)));
     $$('[data-format]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.format === studio.format)));
     $$('[data-typeface]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.typeface === (studio.typeface || 'classic'))));
-    $$$('[data-accent]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.accent === studio.accent)));
+    $$('[data-accent]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.accent === studio.accent)));
     $$('[data-trend]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.trend === (studio.cards[studio.kind].trend || 'daily'))));
     $$('.nj-slide').forEach((b) => b.setAttribute('aria-current', String(b.dataset.kind === studio.kind)));
     $$('[data-dot]').forEach((d) => d.setAttribute('data-active', String(d.dataset.dot === studio.kind)));
