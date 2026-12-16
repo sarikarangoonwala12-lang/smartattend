@@ -726,11 +726,6 @@ export function paintCard(ctx, card, opts = {}) {
     let list = stack.slice();
     let guard = 0;
     while (total(list) > avail && guard++ < 14) {
-      // shrink the figure to fit before anything is dropped
-      const over = total(list) - avail;
-      const minFig = Math.max(90, cw * 0.32);
-      const shrinkable = list.find((b) => b.visual && b.priority <= 3 && b.h - over >= minFig);
-      if (shrinkable) { shrinkable.h = Math.max(minFig, shrinkable.h - over); continue; }
       const droppable = list.filter((b) => b.priority <= 3);
       if (!droppable.length) break;
       const victim = droppable.reduce((a, b) => (b.h > a.h ? b : a));
