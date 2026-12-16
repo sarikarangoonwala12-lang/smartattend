@@ -12,6 +12,7 @@ export const KINDS = [
   ['chart', 'Chart'],
   ['rhythm', 'Weekly Rhythm'],
   ['year', 'Year'],
+  ['recap', 'Semester Recap'],
 ];
 
 export const METRIC_TITLES = {
@@ -26,6 +27,7 @@ export const METRIC_TITLES = {
   recentDays: 'Last 4 Weeks',
   yearDays: 'Days in 12 Months',
   yearTotal: 'Classes in 12 Months',
+  overall: 'Overall Attendance',
   rangeTotal: 'Total Classes',
   rangeAverage: 'Average per Day',
   rangeDays: 'Days Attended',
@@ -53,6 +55,7 @@ export const KIND_METRICS = {
   chart: ['rangeTotal', 'rangeAverage', 'rangeDays'],
   rhythm: ['rangeAverage', 'rangeTotal', 'rangeDays'],
   year: ['yearDays', 'yearTotal', 'lifetime'],
+  recap: ['overall', 'lifetime', 'bestStreak', 'daysChanted'],
 };
 
 // Toggleable details, per template. `message` is off by default and never on Square.
@@ -66,6 +69,7 @@ export const KIND_ELEMENTS = {
   chart: ['message', 'chip', 'date', 'dailyAverage', 'daysChanted', 'bestDay'],
   rhythm: ['message', 'chip', 'date', 'dailyAverage', 'daysChanted', 'bestDay'],
   year: ['message', 'chip', 'date', 'lifetime', 'bestStreak'],
+  recap: ['message', 'date', 'overall', 'lifetime', 'bestStreak', 'daysChanted', 'dayGoal'],
 };
 
 export const ELEMENT_TITLES = {
@@ -110,6 +114,7 @@ export const SUBLINES = [
 ];
 
 export const EYEBROWS = {
+  recap: 'Semester recap',
   journey: 'My attendance journey',
   milestone: 'An attendance milestone',
   day: "Today's classes",
@@ -254,6 +259,9 @@ export function snapshot(state, subs, studio, kind) {
   const target = Number.isFinite(state.target) ? state.target : null;
   const todayRow = logged.get(until) || { a: 0, c: 0 };
   const dayIsToday = until === ymd(new Date());
+  // semester name and academic year come from the app's own semester list and the record dates
+  const semName = (() => { try { const s = state.semesters && state.semesters[state.sem]; return (s && s.name) || ''; } catch (e) { return ''; } })();
+  const yearLabel = (() => { const a = dailies[0] && dailies[0].date; if (!a) return ''; const y1 = String(a).slice(0, 4); const y2 = String(until).slice(0, 4); return y1 === y2 ? y1 : y1 + '-' + y2.slice(2); })();
 
   // the subject the reader shows up for: most classes attended
   const subjectRows = [...bySubject.entries()]
@@ -288,6 +296,7 @@ export function snapshot(state, subs, studio, kind) {
     rangeTotal: eligible.length ? fmt(current.a) : null,
     rangeAverage: eligible.length ? one(current.a / eligible.length) : null,
     rangeDays: eligible.length ? fmt(eligible.length) : null,
+    overall: lifetime.c ? Math.round((lifetime.a / lifetime.c) * 100) + '%' : null,
   };
 
   const rangeLabel = rangeMode
@@ -311,6 +320,7 @@ export function snapshot(state, subs, studio, kind) {
     rangeTotal: rangeLabel === 'All records' ? 'in total' : rangeLabel.startsWith('Last ') ? `in the ${rangeLabel.toLowerCase()}` : 'in this range',
     rangeAverage: `a day · ${rangeLabel}`,
     rangeDays: `days with classes · ${rangeLabel}`,
+    overall: [semName, yearLabel].filter(Boolean).join(' · '),
   };
 
   const show = (el) => !(studio.hidden || []).includes(el);
@@ -351,6 +361,7 @@ export function snapshot(state, subs, studio, kind) {
     if (kind === 'chart') return card.trend === 'total' ? { type: 'line', aspect: 2.1, maxH: 160, values: chartSeries } : { type: 'pills', aspect: 2.1, maxH: 160, values: chartSeries };
     if (kind === 'rhythm') return { type: 'weekday', aspect: 2, maxH: 160, days: weekdays };
     if (kind === 'year') return { type: 'strands', aspect: 1.65, maxH: 190, months: months.map((m) => ({ label: m.label, value: m.a })) };
+    if (kind === 'recap') return lifetime.c ? { type: 'ring', aspect: 1, maxH: 170, progress: Math.min(1, lifetime.a / lifetime.c), centre: null } : null;
     return null;
   })();
 
