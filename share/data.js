@@ -320,7 +320,7 @@ export function snapshot(state, subs, studio, kind) {
     rangeTotal: rangeLabel === 'All records' ? 'in total' : rangeLabel.startsWith('Last ') ? `in the ${rangeLabel.toLowerCase()}` : 'in this range',
     rangeAverage: `a day · ${rangeLabel}`,
     rangeDays: `days with classes · ${rangeLabel}`,
-    overall: [semName, yearLabel].filter(Boolean).join(' · '),
+    overall: lifetime.c ? `${fmt(lifetime.a)} of ${fmt(lifetime.c)} classes` : '',
   };
 
   const show = (el) => !(studio.hidden || []).includes(el);
@@ -361,7 +361,7 @@ export function snapshot(state, subs, studio, kind) {
     if (kind === 'chart') return card.trend === 'total' ? { type: 'line', aspect: 2.1, maxH: 160, values: chartSeries } : { type: 'pills', aspect: 2.1, maxH: 160, values: chartSeries };
     if (kind === 'rhythm') return { type: 'weekday', aspect: 2, maxH: 160, days: weekdays };
     if (kind === 'year') return { type: 'strands', aspect: 1.65, maxH: 190, months: months.map((m) => ({ label: m.label, value: m.a })) };
-    if (kind === 'recap') return lifetime.c ? { type: 'ring', aspect: 1, maxH: 170, progress: Math.min(1, lifetime.a / lifetime.c), centre: null } : null;
+    if (kind === 'recap') return lifetime.c ? { type: 'ring', aspect: 1, maxH: studio.format === 'story' ? 250 : 180, progress: Math.min(1, lifetime.a / lifetime.c), centre: null, bold: true } : null;
     return null;
   })();
 
@@ -386,7 +386,7 @@ export function snapshot(state, subs, studio, kind) {
     stats,
     // the naam card prints the subject large as its tablet, so the chip would repeat it
     chip: show('chip') && topSubject && kind !== 'recap' && !(kind === 'naam' && !studio.metrics.naam) ? topSubject : null,
-    tablet: studio.metrics.naam && kind === 'naam' ? null : topSubject,
+    tablet: kind === 'recap' ? (semName ? semName + (yearLabel ? ' · ' + yearLabel : '') : null) : (studio.metrics.naam && kind === 'naam' ? null : topSubject),
     quote: kind === 'words' && !studio.metrics.words ? { text: QUOTES[studio.quote % QUOTES.length] } : null,
     figure: kind === 'naam' && show('daysChanted') && lifetime.a ? { value: fmt(lifetime.a), caption: `${lifetime.a === 1 ? 'class' : 'classes'} attended` } : null,
     footer: [[{ text: 'Tracked with' }], [{ text: 'SmartAttend', bold: true }]],
