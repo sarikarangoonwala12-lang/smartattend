@@ -156,6 +156,13 @@ export function openJourney({ state, subjects, today }) {
         </section>
 
         <section class="nj-group">
+          <h3>Badges</h3>
+          <div class="nj-rows">
+            ${(snapshot(state, subjects, studio, studio.kind).badgeOptions || []).map((b) => `<label class="nj-row"><span>${esc(b.label)}</span><input type="checkbox" data-badge="${b.id}" ${(studio.badges || []).includes(b.id) ? 'checked' : ''}><i class="nj-switch" aria-hidden="true"></i></label>`).join('') || '<div class="nj-row"><span>No badges earned yet</span></div>'}
+          </div>
+        </section>
+
+        <section class="nj-group">
           <h3>Background</h3>
           <div class="nj-tiles nj-styles">
             ${BACKGROUNDS.map(([id, label]) => `<button type="button" data-background="${id}" aria-pressed="${(studio.background || 'gradient') === id}"><span class="nj-swatch" style="background:${bgSwatch(id, paletteFor(studio.style, studio.accent === 'custom' ? customHex() : accentHex(studio.accent)))}"></span><em>${label}</em></button>`).join('')}
@@ -512,6 +519,13 @@ export function openJourney({ state, subjects, today }) {
     if (el.dataset.toggle) {
       const el2 = el.dataset.toggle;
       studio.hidden = el.checked ? studio.hidden.filter((x) => x !== el2) : [...new Set([...studio.hidden, el2])];
+      paintPreviews({ motion: true });
+      return;
+    }
+    if (el.dataset.badge) {
+      const id = el.dataset.badge;
+      const list = (studio.badges || []).filter((x) => x !== id);
+      studio.badges = el.checked ? [...list, id] : list;
       paintPreviews({ motion: true });
       return;
     }
