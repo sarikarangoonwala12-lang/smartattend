@@ -21,7 +21,7 @@ export const TYPE = {
   square: { hero: 42, giant: 72, headline: 16, statValue: 17, gap: 10, side: 116 },
 };
 
-export const KIND_BLOBS = { journey: 0, milestone: 1, day: 1, practice: 2, words: 0, naam: 2, chart: 1, rhythm: 2, year: 0 };
+export const KIND_BLOBS = { journey: 0, milestone: 1, day: 1, practice: 2, words: 0, naam: 2, chart: 1, rhythm: 2, year: 0, recap: 1 };
 
 const BASE_SERIF = 'Georgia, "Times New Roman", "DejaVu Serif", serif';
 const BASE_SANS = 'system-ui, "Segoe UI", Roboto, Arial, "DejaVu Sans", sans-serif';
