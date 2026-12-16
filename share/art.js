@@ -825,6 +825,8 @@ export function paintCard(ctx, card, opts = {}) {
       const over = total(list) - avail;
       // the recap gives up its badge row before it gives up ring size
       if (card.kind === 'recap') { const badge = list.find((b) => b.priority === 2); if (badge) { list = list.filter((b) => b !== badge); continue; } }
+      // off story the recap also gives up its stat strip before the ring loses size
+      if (card.kind === 'recap' && format !== 'story') { const panel = list.find((b) => b.priority === 7); if (panel) { list = list.filter((b) => b !== panel); continue; } }
       const minFig = Math.max(format === 'square' ? 48 : 60, cw * (format === 'square' ? 0.17 : 0.32));
       const shrinkable = list.find((b) => b.visual && b.priority <= 3 && b.h - over >= minFig);
       if (shrinkable) { shrinkable.h = Math.max(minFig, shrinkable.h - over - 10); continue; }
