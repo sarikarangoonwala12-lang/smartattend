@@ -288,7 +288,7 @@ export function snapshot(state, subs, studio, kind) {
     dailyAverage: 'a day, on average',
     bestDay: bestDayDate ? `on my best day, ${dateText(bestDayDate)}` : '',
     dayCount: dayIsToday ? 'today' : `on ${dateText(until)}`,
-    dayGoal: target != null ? `of the ${target}% target${dayIsToday ? ' today' : ' on ' + dateText(until)}` : '',
+    centre: { value: subPct != null ? subPct + '%' : '—' },
     currentStreak: `${unit(run, 'day', 'days')} in a row`,
     bestStreak: `${unit(bestRun, 'day', 'days')} in a row, my longest streak`,
     recentDays: `${unit(practice.filter((d) => d.a).length, 'day', 'days')} of classes in the last 4 weeks`,
