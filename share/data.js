@@ -136,6 +136,7 @@ export function newStudio(today) {
     accent: 'theme',
     name: '',
     hidden: ['message'],
+    badges: [],
     metrics: {},
     chart: 'daily',
     quote: 0,
@@ -148,6 +149,19 @@ function days(until, len, logged) {
     const d = addDays(until, i - len + 1);
     return logged.get(d) || { date: d, a: 0, c: 0, p: null };
   });
+}
+
+// Achievement badges are earned from the records, never chosen by hand.
+export function badgeOptions({ lifetime, bestRun, target }) {
+  const list = [];
+  const a = lifetime.a || 0;
+  if (a >= 1) list.push({ id: 'first', label: 'First Step', desc: 'First class attended' });
+  if (a >= 50) list.push({ id: 'fifty', label: '50 Classes', desc: '50 classes attended' });
+  if (a >= 100) list.push({ id: 'hundred', label: '100 Classes', desc: '100 classes attended' });
+  if (a >= 200) list.push({ id: 'twohundred', label: '200 Classes', desc: '200 classes attended' });
+  if (bestRun >= 7) list.push({ id: 'consistent', label: 'Consistent', desc: '7 days in a row with classes' });
+  if (target != null && lifetime.c && (lifetime.a / lifetime.c) * 100 >= target) list.push({ id: 'champion', label: 'Champion', desc: target + '% target reached' });
+  return list;
 }
 
 export function snapshot(state, subs, studio, kind) {
@@ -365,6 +379,11 @@ export function snapshot(state, subs, studio, kind) {
     quote: kind === 'words' && !studio.metrics.words ? { text: QUOTES[studio.quote % QUOTES.length] } : null,
     figure: kind === 'naam' && show('daysChanted') && lifetime.a ? { value: fmt(lifetime.a), caption: `${lifetime.a === 1 ? 'class' : 'classes'} attended` } : null,
     footer: [[{ text: 'Tracked with' }], [{ text: 'SmartAttend', bold: true }]],
+    badgeOptions: (() => { const all = badgeOptions({ lifetime, bestRun, target }); return all; })(),
+    badges: (() => {
+      const all = badgeOptions({ lifetime, bestRun, target });
+      return (studio.badges || []).map((id) => all.find((b) => b.id === id)).filter(Boolean);
+    })(),
     sampleData: state.sampleData === true,
     mainMetric,
   };
