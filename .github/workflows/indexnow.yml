@@ -1,0 +1,27 @@
+name: IndexNow
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tell IndexNow the pages changed
+        run: |
+          cat > payload.json <<'JSON'
+          {
+            "host": "sarikarangoonwala12-lang.github.io",
+            "key": "c8491816a5974b1a90a6294c3837080f",
+            "keyLocation": "https://sarikarangoonwala12-lang.github.io/smartattend-app/c8491816a5974b1a90a6294c3837080f.txt",
+            "urlList": [
+              "https://sarikarangoonwala12-lang.github.io/smartattend-app/",
+              "https://sarikarangoonwala12-lang.github.io/smartattend-app/calculator/"
+            ]
+          }
+          JSON
+          curl -sS -X POST https://api.indexnow.org/indexnow \
+            -H 'Content-Type: application/json; charset=utf-8' \
+            --data @payload.json \
+            -o /dev/null -w 'IndexNow HTTP %{http_code}\n'
