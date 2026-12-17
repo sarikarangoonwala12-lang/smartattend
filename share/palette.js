@@ -72,12 +72,10 @@ export const whiteA = (a) => withAlpha(WHITE, a);
 
 export const ACCENTS = [
   ['theme', 'App Theme', null],
-  ['saffron', 'Saffron', '#F28021'],
   ['gold', 'Gold', '#CC9E33'],
   ['kumkum', 'Kumkum', '#D6294A'],
   ['lotus', 'Lotus', '#E3619E'],
   ['peacock', 'Peacock', '#0D859E'],
-  ['neelkanth', 'Neelkanth', '#4554DB'],
   ['tulsi', 'Tulsi', '#33945C'],
 ];
 
