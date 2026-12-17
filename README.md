@@ -4,7 +4,7 @@ SmartAttend is a free college attendance tracker for students. Mark each lecture
 
 Use it to keep attendance, your timetable, attendance marks and GPA planning together. The target starts at 75%, and you can change it.
 
-**Open the app:** [SmartAttend](https://sarikarangoonwala12-lang.github.io/smartattend/)
+**Open the app:** [SmartAttend](https://sarikarangoonwala12-lang.github.io/smartattend-app/)
 
 ## What you can do
 
@@ -24,7 +24,7 @@ Use it to keep attendance, your timetable, attendance marks and GPA planning tog
 
 Need a quick attendance percentage calculator? Enter the number of classes held and attended, then choose your target. The calculator shows your current percentage, how many classes in a row you need to attend to reach the target, and how many you can still skip while staying at it.
 
-[Open the free attendance calculator](https://sarikarangoonwala12-lang.github.io/smartattend/calculator/)
+[Open the free attendance calculator](https://sarikarangoonwala12-lang.github.io/smartattend-app/calculator/)
 
 ## Getting started
 
