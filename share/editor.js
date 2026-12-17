@@ -201,7 +201,6 @@ export function openJourney({ state, subjects, today }) {
           <h3>Accent</h3>
           <div class="nj-accents" role="group" aria-label="Accent colour">
             <button type="button" data-accent="custom" aria-pressed="${studio.accent === 'custom'}" aria-label="Custom colour" title="Custom colour" style="--dot:${customHex()}"><i></i><em>Custom</em></button>
-
             ${ACCENTS.map(([id, label, hex]) => `<button type="button" data-accent="${id}" aria-pressed="${id === studio.accent}" aria-label="${esc(label)}" title="${esc(label)}" style="--dot:${hex || accentHex('theme')}"><i></i><em>${esc(label)}</em></button>`).join('')}
           </div>
         </section>
@@ -518,7 +517,6 @@ export function openJourney({ state, subjects, today }) {
       return;
     }
     if (t.dataset.style) { if (studio.style !== t.dataset.style) { studio.style = t.dataset.style; refresh({ motion: true, colour: true }); } return; }
-
     if (t.hasAttribute('data-swatch')) {
       const hx = $('[data-color-hex]');
       if (hx) hx.value = t.dataset.swatch;
@@ -548,14 +546,10 @@ export function openJourney({ state, subjects, today }) {
       paintPreviews({ motion: true });
       return;
     }
-
-    }
     if (el.dataset.field === 'until') { studio.cards[studio.kind].until = el.value || today; refresh({ motion: true }); return; }
   });
 
   dlg.addEventListener('input', (e) => {
-      return;
-    }
     if (e.target.dataset.field === 'name') {
       studio.name = e.target.value.slice(0, 30);
       $('[data-name-count]').textContent = `${studio.name.length}/30`;
