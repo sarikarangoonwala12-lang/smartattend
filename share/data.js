@@ -31,6 +31,7 @@ export const METRIC_TITLES = {
   rangeTotal: 'Total Classes',
   rangeAverage: 'Average per Day',
   rangeDays: 'Days Attended',
+  rangeBestDay: 'Best Day',
 };
 
 // A stat that reads 1 gets a singular label: "1 Day attended", not "1 Days attended".
@@ -219,6 +220,11 @@ export function snapshot(state, subs, studio, kind) {
     if (d.a > bestDay) { bestDay = d.a; bestDayDate = d.date; }
   }
 
+  let rangeBestDay = 0, rangeBestDayDate = null;
+  for (const d of eligible) {
+    if (d.a > rangeBestDay) { rangeBestDay = d.a; rangeBestDayDate = d.date; }
+  }
+
   const practice = days(until, 28, logged);
   const weeks = [];
   const weeksCount = Math.min(16, Math.max(1, Math.ceil(dailies.length / 7)));
@@ -296,6 +302,7 @@ export function snapshot(state, subs, studio, kind) {
     rangeTotal: eligible.length ? fmt(current.a) : null,
     rangeAverage: eligible.length ? one(current.a / eligible.length) : null,
     rangeDays: eligible.length ? fmt(eligible.length) : null,
+    rangeBestDay: eligible.length ? fmt(rangeBestDay) : null,
     overall: lifetime.c ? Math.round((lifetime.a / lifetime.c) * 100) + '%' : null,
   };
 
@@ -320,17 +327,27 @@ export function snapshot(state, subs, studio, kind) {
     rangeTotal: rangeLabel === 'All records' ? 'in total' : rangeLabel.startsWith('Last ') ? `in the ${rangeLabel.toLowerCase()}` : 'in this range',
     rangeAverage: `a day · ${rangeLabel}`,
     rangeDays: `days with classes · ${rangeLabel}`,
+    rangeBestDay: rangeBestDayDate ? `on my best day, ${dateText(rangeBestDayDate)}` : '',
     overall: lifetime.c ? `${fmt(lifetime.a)} of ${fmt(lifetime.c)} classes` : '',
   };
 
   const show = (el) => !(studio.hidden || []).includes(el);
   // the metric already shown as the hero never repeats in the stat strip
   const mainMetric = studio.metrics[kind] || KIND_METRICS[kind][0];
-  const stats = KIND_ELEMENTS[kind]
-    .filter((el) => !['message', 'date', 'chip'].includes(el))
-    .filter((el) => el !== mainMetric && show(el === 'lifetime' ? 'daysChanted' : el) && value[el] != null)
+  const rangeCells = rangeMode
+    ? (mainMetric === 'rangeAverage'
+      ? ['rangeTotal', 'rangeDays', 'rangeBestDay']
+      : ['rangeAverage', mainMetric === 'rangeTotal' ? 'rangeDays' : 'rangeTotal', 'rangeBestDay'])
+    : null;
+  const statElements = rangeCells
+    ? rangeCells.map((el) => [el, el === 'rangeAverage' ? 'dailyAverage' : el === 'rangeBestDay' ? 'bestDay' : 'daysChanted'])
+    : KIND_ELEMENTS[kind]
+      .filter((el) => !['message', 'date', 'chip'].includes(el))
+      .map((el) => [el, el === 'lifetime' ? 'daysChanted' : el]);
+  const stats = statElements
+    .filter(([el, toggle]) => el !== mainMetric && show(toggle) && value[el] != null)
     .slice(0, 4)
-    .map((el) => ({ label: (Number(value[el]) === 1 && SINGULAR_LABEL[METRIC_TITLES[el]]) || METRIC_TITLES[el], value: value[el] }));
+    .map(([el]) => ({ label: (Number(value[el]) === 1 && SINGULAR_LABEL[METRIC_TITLES[el]]) || METRIC_TITLES[el], value: value[el] }));
 
   const message = show('message') && kind !== 'words' && studio.format !== 'square'
     ? [QUOTES[studio.quote % QUOTES.length], SUBLINES[studio.quote % SUBLINES.length]]
