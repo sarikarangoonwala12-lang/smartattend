@@ -1,7 +1,7 @@
 // Share Your Journey — the studio sheet.
 // Nine templates, three styles, eight accents, three sizes, per-card details.
 import { KINDS, KIND_METRICS, KIND_ELEMENTS, ELEMENT_TITLES, METRIC_TITLES, QUOTES, newStudio, snapshot } from './data.js';
-import { BACKGROUNDS, FORMATS, TYPEFACES, paintCard, exportCard } from './art.js';
+import { BACKGROUNDS, FORMATS, paintCard, exportCard } from './art.js';
 import { ACCENTS, accentHex, paletteFor, parseHex, toHex } from './palette.js';
 
 console.info('[SmartAttend] share editor v143');
@@ -36,12 +36,6 @@ const dateLabel = (date) => {
 };
 
 const TOGGLES = ['message', 'chip', 'date', 'daysChanted', 'bestStreak', 'dailyAverage'];
-
-const TYPES = [
-  ['classic', 'Classic'],
-  ['fraunces', 'Fraunces'],
-  ['modern', 'Modern'],
-];
 
 const STYLES = [
   ['colorful', 'Colorful'],
@@ -113,7 +107,7 @@ export function openJourney({ state, subjects, today }) {
     format: studio.format,
     style: studio.style,
     accent: studio.accent === 'custom' ? customHex() : accentHex(studio.accent),
-    typeface: studio.typeface || 'classic',
+    typeface: 'classic',
     background: studio.background || 'gradient',
     data: snapshot(state, subjects, studio, kind),
     icon,
@@ -145,13 +139,6 @@ export function openJourney({ state, subjects, today }) {
           <h3>Style</h3>
           <div class="nj-tiles nj-styles">
             ${STYLES.map(([id, label]) => `<button type="button" data-style="${id}" aria-pressed="${id === studio.style}"><span class="nj-swatch" style="${styleSwatch(id)}"><b>Aa</b></span><em>${label}</em></button>`).join('')}
-          </div>
-        </section>
-
-        <section class="nj-group">
-          <h3>Type</h3>
-          <div class="nj-tiles nj-styles">
-            ${TYPES.map(([id, label]) => `<button type="button" data-typeface="${id}" aria-pressed="${(studio.typeface || 'classic') === id}"><span class="nj-swatch" style="background:rgba(255,255,255,.06)"><b style="font-family:${TYPEFACES[id].serif}">Aa</b></span><em>${label}</em></button>`).join('')}
           </div>
         </section>
 
@@ -391,7 +378,6 @@ export function openJourney({ state, subjects, today }) {
   function refresh({ previews = true, motion = false, colour = false } = {}) {
     $$('[data-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === studio.style)));
     $$('[data-format]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.format === studio.format)));
-    $$('[data-typeface]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.typeface === (studio.typeface || 'classic'))));
     $$('[data-background]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.background === (studio.background || 'gradient'))));
     $$('[data-accent]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.accent === studio.accent)));
     $$('[data-trend]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.trend === (studio.cards[studio.kind].trend || 'daily'))));
@@ -495,15 +481,6 @@ export function openJourney({ state, subjects, today }) {
     if (t.dataset.background) {
       if (studio.background === t.dataset.background) return;
       studio.background = t.dataset.background;
-      refresh({ motion: true });
-      return;
-    }
-    if (t.dataset.typeface) {
-      if (studio.typeface === t.dataset.typeface) return;
-      studio.typeface = t.dataset.typeface;
-      const tf = TYPEFACES[studio.typeface] || TYPEFACES.classic;
-      try { await document.fonts.load('400 48px "SA Fraunces"'); await document.fonts.load('500 16px "SA DM Sans"'); } catch (err) {}
-      if (tf.serif.indexOf('SA Fraunces') >= 0) { try { await document.fonts.load('400 48px "SA Fraunces"'); } catch (err) {} }
       refresh({ motion: true });
       return;
     }
