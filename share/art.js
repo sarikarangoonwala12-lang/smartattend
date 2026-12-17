@@ -201,16 +201,14 @@ function backdropBase(ctx, w, h, pal, variant) {
 }
 
 export const BACKGROUNDS = [
-  ['gradient', 'Gradient'],
-  ['solid', 'Solid'],
-  ['radial', 'Radial'],
   ['mesh', 'Mesh'],
-  ['paper', 'Paper'],
-  ['pattern', 'Pattern'],
+  ['solid', 'Solid'],
+  ['gradient', 'Gradient'],
 ];
 
 // Gradient is the backdrop the cards shipped with; the other five are quieter variants of it.
 function backdrop(ctx, w, h, pal, variant, mode) {
+  if (mode && ['mesh', 'solid', 'gradient'].indexOf(mode) < 0) mode = 'gradient';
   if (!mode || mode === 'gradient') return backdropBase(ctx, w, h, pal, variant);
   const long = Math.max(w, h);
   ctx.fillStyle = cssColor(pal.base);
@@ -319,6 +317,63 @@ function glassDisc(ctx, cx, cy, r, pal) {
   ctx.lineWidth = 0.8;
   ctx.strokeStyle = cssColor(pal.panelStroke[0]);
   ctx.stroke();
+}
+
+function hexPath(ctx, cx, cy, w, h, r) {
+  const rx = w / 2, ry = h / 2;
+  const pts = [[cx, cy - ry], [cx + rx, cy - ry * 0.52], [cx + rx, cy + ry * 0.52], [cx, cy + ry], [cx - rx, cy + ry * 0.52], [cx - rx, cy - ry * 0.52]];
+  const n = pts.length;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const prev = pts[(i - 1 + n) % n], cur = pts[i], next = pts[(i + 1) % n];
+    const d1 = Math.hypot(prev[0] - cur[0], prev[1] - cur[1]) || 1;
+    const d2 = Math.hypot(next[0] - cur[0], next[1] - cur[1]) || 1;
+    const p1x = cur[0] + (prev[0] - cur[0]) * (r / d1), p1y = cur[1] + (prev[1] - cur[1]) * (r / d1);
+    const p2x = cur[0] + (next[0] - cur[0]) * (r / d2), p2y = cur[1] + (next[1] - cur[1]) * (r / d2);
+    if (i === 0) ctx.moveTo(p1x, p1y); else ctx.lineTo(p1x, p1y);
+    ctx.quadraticCurveTo(cur[0], cur[1], p2x, p2y);
+  }
+  ctx.closePath();
+}
+const BADGE = { top: '#F4F1FF', bottom: '#C2B5F2', edge: 'rgba(139,123,196,0.45)', ink: '#2A2344', spark: 'rgba(74,64,118,0.55)', ribTop: '#DBD3FB', ribBot: '#C6B8F1' };
+function sparkleMark(ctx, cx, cy, r, pal) {
+  ctx.save();
+  ctx.strokeStyle = BADGE.spark;
+  ctx.lineWidth = Math.max(1, r * 0.26);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 8; i++) {
+    const ang = (Math.PI / 4) * i - Math.PI / 2;
+    const rad = i % 2 === 0 ? r : r * 0.52;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function mixBadge(a, b, t) {
+  const pa = [1, 3, 5].map((i) => parseInt(String(a).slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map((i) => parseInt(String(b).slice(i, i + 2), 16));
+  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+function ribbonTails(ctx, cx, cy, w, drop, pal) {
+  const strapW = w * 0.26, splay = w * 0.15;
+  for (const dir of [-1, 1]) {
+    const topX = cx + dir * w * 0.10, botX = cx + dir * (w * 0.10 + splay);
+    const half = strapW / 2;
+    ctx.beginPath();
+    ctx.moveTo(topX - half, cy);
+    ctx.lineTo(topX + half, cy);
+    ctx.lineTo(botX + half, cy + drop);
+    ctx.lineTo(botX, cy + drop - strapW * 0.45);
+    ctx.lineTo(botX - half, cy + drop);
+    ctx.closePath();
+    const rg = ctx.createLinearGradient(0, cy, 0, cy + drop);
+    rg.addColorStop(0, BADGE.ribTop);
+    rg.addColorStop(1, BADGE.ribBot);
+    ctx.fillStyle = rg;
+    ctx.fill();
+  }
 }
 
 function ornament(ctx, cx, y, pal, maxW = 150) {
@@ -823,6 +878,7 @@ export function paintCard(ctx, card, opts = {}) {
     while (total(list) > avail && guard++ < 14) {
       // shrink the figure to fit before anything is dropped
       const over = total(list) - avail;
+      if (blocks.dropStats && list.some((b) => b.priority === 7)) { list = list.filter((b) => b.priority !== 7); continue; }
       // the recap gives up its badge row before it gives up ring size
       if (card.kind === 'recap') { const badge = list.find((b) => b.priority === 2); if (badge) { list = list.filter((b) => b !== badge); continue; } }
       // off story the recap also gives up its stat strip before the ring loses size
@@ -912,6 +968,70 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
         ornament(ctx, x + w / 2, yy + lines.length * qSize * 1.36 + 16, pal, Math.min(w, 150));
       },
     };
+  } else if (kind === 'milestone' && d.hero && d.hero.value) {
+    const capF = font(13 * scale, SANS, 400);
+    const belowLines = wrap(ctx, 'MILESTONE REACHED', w, capF, 0, 4);
+    const capH = belowLines.length ? 8 + belowLines.length * 17 * scale : 0;
+    const reserve = (d.chip ? 33 : 0) + 8 + t.gap * 3;
+    const statsH = d.stats && d.stats.length ? 58 : 0;
+    const legible = w * 0.30;
+    let bw = Math.min(w * 0.54, 165 * scale, (avail - reserve - statsH - capH - 25) / 1.28);
+    let dropStats = false;
+    if (bw < legible) {
+      const fitNo = Math.min(w * 0.54, 165 * scale, (avail - reserve - capH - 25) / 1.28);
+      if (fitNo > bw) { bw = fitNo; dropStats = true; }
+    }
+    if (!(bw > 40)) bw = Math.max(40, w * 0.3);
+    const bh = bw * 1.02;
+    const rib = bw * 0.34;
+    const labText = String(d.hero.caption || 'classes attended').toUpperCase();
+    const labWords = labText.split(' ');
+    const labHalf = Math.ceil(labWords.length / 2);
+    const labLineA = labWords.slice(0, labHalf).join(' ');
+    const labLineB = labWords.slice(labHalf).join(' ') || labLineA;
+    const maxLabW = bw * 0.70;
+    const labCap = bw * 0.085;
+    let sSingle = labCap;
+    while (sSingle > 3 * scale && measure(ctx, labText, font(sSingle, SANS, 600), 0.6) > maxLabW) sSingle -= 0.2;
+    let sTwo = labCap;
+    while (sTwo > 3 * scale && (measure(ctx, labLineA, font(sTwo, SANS, 600), 0.6) > maxLabW || measure(ctx, labLineB, font(sTwo, SANS, 600), 0.6) > maxLabW)) sTwo -= 0.2;
+    const twoLines = sSingle < 9 * scale;
+    const labSize = twoLines ? sTwo : sSingle;
+    const labF = font(labSize, SANS, 600);
+    const numFit = fitNumber(ctx, d.hero.value, bw * 0.66, bw * 0.58, SERIF, d.hero.weight || 300);
+    const numCap = numFit.size * 0.70;
+    const gapLab = bw * 0.045;
+    const labBlockH = twoLines ? labSize * 2.2 : labSize * 0.95;
+    const groupH = numCap + gapLab + labBlockH;
+    window.__nf = numFit.font; window.__lab = labSize; window.__two = twoLines; window.__bw = bw;
+    out.dropStats = dropStats;
+    out.hero = {
+      h: bh + rib + capH,
+      draw: (x, y) => {
+        const cx = x + w / 2;
+        const top = y;
+        ribbonTails(ctx, cx, top + bh * 0.62, bw, bh * 0.38 + rib * 0.9, pal);
+        hexPath(ctx, cx, top + bh / 2, bw, bh, bw * 0.055);
+        const bg2 = ctx.createLinearGradient(0, top, 0, top + bh);
+        bg2.addColorStop(0, BADGE.top);
+        bg2.addColorStop(1, BADGE.bottom);
+        ctx.fillStyle = bg2;
+        ctx.fill();
+        ctx.strokeStyle = BADGE.edge;
+        ctx.lineWidth = Math.max(1, 1.1 * scale);
+        ctx.stroke();
+        const groupTop = top + bh / 2 - groupH / 2 - bh * 0.012;
+        sparkleMark(ctx, cx, groupTop - bw * 0.105, bw * 0.040, pal);
+        drawText(ctx, d.hero.value, cx, groupTop + numCap, { f: numFit.font, color: BADGE.ink, align: 'center' });
+        if (twoLines) {
+          drawText(ctx, labLineA, cx, groupTop + numCap + gapLab + labSize * 0.85, { f: labF, color: BADGE.ink, align: 'center', track: 0.6 });
+          drawText(ctx, labLineB, cx, groupTop + numCap + gapLab + labSize * 2.0, { f: labF, color: BADGE.ink, align: 'center', track: 0.6 });
+        } else {
+          drawText(ctx, labText, cx, groupTop + groupH, { f: labF, color: BADGE.ink, align: 'center', track: 0.6 });
+        }
+        belowLines.forEach((line, i) => drawText(ctx, line, cx, top + bh + rib + 8 + 12 * scale + i * 17 * scale, { f: capF, color: pal.inkSecondary, align: 'center' }));
+      },
+    };
   } else if (d.hero && d.hero.value) {
     const size = (d.hero.giant ? t.giant : t.hero) * scale;
     const weight = d.hero.weight || 300;
@@ -988,38 +1108,6 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
         sl.forEach((line, i) => drawText(ctx, line, x + w / 2, yy + 11 * scale + i * 16.5 * scale, { f: sf, color: pal.inkSecondary, align: 'center' }));
       },
     };
-  }
-
-  if (d.badges && d.badges.length) {
-    const bf = font(9.5 * scale, SANS, 600);
-    const items = d.badges.slice(0, 3);
-    const pad = 7 * scale, bgap = 5 * scale;
-    const widths = items.map((b) => measure(ctx, b.label, bf, 0.3) + pad * 2 + 8 * scale);
-    const total = widths.reduce((acc, v) => acc + v, 0) + bgap * Math.max(0, items.length - 1);
-    const h = 20 * scale;
-    if (total <= w) {
-      out.badges = {
-        h,
-        draw: (x, y) => {
-          let bx = x + (w - total) / 2;
-          items.forEach((b, i) => {
-            const bw = widths[i];
-            rr(ctx, bx, y, bw, h, h / 2);
-            ctx.fillStyle = cssColor(pal.panelFill);
-            ctx.fill();
-            ctx.strokeStyle = withAlphaHex(pal.ink, 0.16);
-            ctx.lineWidth = 0.6;
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.arc(bx + pad + 2.2 * scale, y + h / 2, 2.2 * scale, 0, Math.PI * 2);
-            ctx.fillStyle = cssColor(pal.accent);
-            ctx.fill();
-            drawText(ctx, b.label, bx + pad + 7 * scale, y + h / 2 + 3.2 * scale, { f: bf, color: pal.inkSecondary });
-            bx += bw + bgap;
-          });
-        },
-      };
-    }
   }
 
   if (d.stats && d.stats.length) {
