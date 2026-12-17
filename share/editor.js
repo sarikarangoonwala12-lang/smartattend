@@ -37,6 +37,17 @@ const dateLabel = (date) => {
 
 const TOGGLES = ['message', 'chip', 'date', 'daysChanted', 'bestStreak', 'dailyAverage'];
 
+const COLOR_SWATCHES = [
+  ['#FF0000', 'Red'],
+  ['#00FFFF', 'Cyan'],
+  ['#0000FF', 'Blue'],
+  ['#00FF00', 'Green'],
+  ['#FF00FF', 'Magenta'],
+  ['#0D859E', 'Peacock'],
+  ['#000000', 'Black'],
+  ['#FFFFFF', 'White'],
+];
+
 const STYLES = [
   ['colorful', 'Colorful'],
   ['mono', 'Mono'],
@@ -93,8 +104,20 @@ function iconTile() {
 
 export function openJourney({ state, subjects, today }) {
   const studio = newStudio(today);
+  studio.format = 'story';
+  studio.badges = [];
   // custom accent: any hex the picker hands back, derived the same deterministic way
   const customHex = () => studio.customAccent || '#A7A0F5';
+
+  const normaliseHex = (v) => { const s = '#' + String(v || '').trim().replace(/^#/, ''); return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toUpperCase() : null; };
+  const applyColour = (hex) => {
+    studio.customAccent = hex;
+    studio.accent = 'custom';
+    const dot = $('[data-accent="custom"]');
+    if (dot) dot.style.setProperty('--dot', hex);
+    $$('[data-accent]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.accent === studio.accent)));
+    paintPreviews({ colour: true });
+  };
   const previous = document.activeElement;
   const icon = iconTile();
 
@@ -104,16 +127,41 @@ export function openJourney({ state, subjects, today }) {
 
   const cardFor = (kind) => ({
     kind,
-    format: studio.format,
+    format: 'story',
     style: studio.style,
     accent: studio.accent === 'custom' ? customHex() : accentHex(studio.accent),
     typeface: 'classic',
-    background: studio.background || 'gradient',
+    background: ['mesh', 'solid', 'gradient'].indexOf(studio.background) >= 0 ? studio.background : 'gradient',
     data: snapshot(state, subjects, studio, kind),
     icon,
   });
 
   dlg.innerHTML = `
+            <div class="nj-color" data-color-dialog hidden role="dialog" aria-modal="true" aria-label="Select colour">
+              <style>
+                .nj-color{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:16px}
+                .nj-color[hidden]{display:none}
+                .nj-color-box{width:min(330px,100%);background:#202024;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:18px;color:#eee;font:500 14px system-ui;box-shadow:0 18px 60px rgba(0,0,0,.5)}
+                .nj-color-box h3{margin:0 0 14px;font-size:17px;font-weight:600}
+                .nj-color-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+                .nj-color-grid button{aspect-ratio:1;border-radius:10px;border:2px solid rgba(255,255,255,.2);background:var(--c);cursor:pointer}
+                .nj-color-grid button[aria-pressed="true"]{outline:2px solid #fff;outline-offset:2px}
+                .nj-color-hex{display:flex;align-items:center;gap:8px;margin-top:14px}
+                .nj-color-hex span{font-size:12px;color:rgba(255,255,255,.6)}
+                .nj-color-hex input{flex:1;background:#141417;border:1px solid rgba(255,255,255,.16);border-radius:8px;color:#eee;padding:8px 10px;font:500 13px ui-monospace,monospace}
+                .nj-color-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+                .nj-color-actions button{background:transparent;border:1px solid rgba(255,255,255,.18);color:#ddd;border-radius:999px;padding:8px 18px;font:600 13px system-ui;cursor:pointer}
+                .nj-color-actions .nj-primary{background:#fff;color:#111;border-color:#fff}
+              </style>
+              <div class="nj-color-box">
+                <h3>Select colour</h3>
+                <div class="nj-color-grid" role="group" aria-label="Colours">
+                  ${COLOR_SWATCHES.map(([hex, name]) => `<button type="button" data-swatch="${hex}" aria-label="${name}" title="${name}" aria-pressed="false" style="--c:${hex}"></button>`).join("")}
+                </div>
+                <label class="nj-color-hex"><span>Hex</span><input type="text" data-color-hex value="${customHex()}" maxlength="7" spellcheck="false" aria-label="Hex colour"></label>
+                <div class="nj-color-actions"><button type="button" data-color-cancel>Cancel</button><button type="button" data-color-set class="nj-primary">Set</button></div>
+              </div>
+            </div>
   <div class="nj-top">
     <button class="nj-close" data-command="close" aria-label="Close">${ICONS.close}</button>
     <h2>Share Your Journey</h2>
@@ -143,13 +191,6 @@ export function openJourney({ state, subjects, today }) {
         </section>
 
         <section class="nj-group">
-          <h3>Badges</h3>
-          <div class="nj-rows">
-            ${(snapshot(state, subjects, studio, studio.kind).badgeOptions || []).map((b) => `<label class="nj-row"><span>${esc(b.label)}</span><input type="checkbox" data-badge="${b.id}" ${(studio.badges || []).includes(b.id) ? 'checked' : ''}><i class="nj-switch" aria-hidden="true"></i></label>`).join('') || '<div class="nj-row"><span>No badges earned yet</span></div>'}
-          </div>
-        </section>
-
-        <section class="nj-group">
           <h3>Background</h3>
           <div class="nj-tiles nj-styles">
             ${BACKGROUNDS.map(([id, label]) => `<button type="button" data-background="${id}" aria-pressed="${(studio.background || 'gradient') === id}"><span class="nj-swatch" style="background:${bgSwatch(id, paletteFor(studio.style, studio.accent === 'custom' ? customHex() : accentHex(studio.accent)))}"></span><em>${label}</em></button>`).join('')}
@@ -160,15 +201,8 @@ export function openJourney({ state, subjects, today }) {
           <h3>Accent</h3>
           <div class="nj-accents" role="group" aria-label="Accent colour">
             <button type="button" data-accent="custom" aria-pressed="${studio.accent === 'custom'}" aria-label="Custom colour" title="Custom colour" style="--dot:${customHex()}"><i></i><em>Custom</em></button>
-            <input type="color" data-custom-accent value="${customHex()}" aria-label="Custom accent colour" hidden>
-            ${ACCENTS.map(([id, label, hex]) => `<button type="button" data-accent="${id}" aria-pressed="${id === studio.accent}" aria-label="${esc(label)}" title="${esc(label)}" style="--dot:${hex || accentHex('theme')}"><i></i><em>${esc(label)}</em></button>`).join('')}
-          </div>
-        </section>
 
-        <section class="nj-group">
-          <h3>Size</h3>
-          <div class="nj-tiles nj-sizes">
-            ${Object.entries(FORMATS).map(([id, f]) => `<button type="button" data-format="${id}" aria-pressed="${id === studio.format}" aria-label="${esc(f.label)} ${f.ratio}" title="${esc(f.label)}"><span class="nj-size-slot"><i class="nj-size-mark" aria-hidden="true" style="aspect-ratio:${f.w}/${f.h}"></i></span><span class="nj-size-copy"><em>${f.label}</em><small>${f.ratio}</small></span></button>`).join('')}
+            ${ACCENTS.map(([id, label, hex]) => `<button type="button" data-accent="${id}" aria-pressed="${id === studio.accent}" aria-label="${esc(label)}" title="${esc(label)}" style="--dot:${hex || accentHex('theme')}"><i></i><em>${esc(label)}</em></button>`).join('')}
           </div>
         </section>
 
@@ -377,7 +411,6 @@ export function openJourney({ state, subjects, today }) {
 
   function refresh({ previews = true, motion = false, colour = false } = {}) {
     $$('[data-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === studio.style)));
-    $$('[data-format]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.format === studio.format)));
     $$('[data-background]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.background === (studio.background || 'gradient'))));
     $$('[data-accent]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.accent === studio.accent)));
     $$('[data-trend]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.trend === (studio.cards[studio.kind].trend || 'daily'))));
@@ -485,8 +518,24 @@ export function openJourney({ state, subjects, today }) {
       return;
     }
     if (t.dataset.style) { if (studio.style !== t.dataset.style) { studio.style = t.dataset.style; refresh({ motion: true, colour: true }); } return; }
-    if (t.dataset.format) { if (studio.format === t.dataset.format) return; studio.format = t.dataset.format; if (studio.format === 'square') studio.hidden = [...new Set([...studio.hidden, 'message'])]; refresh({ motion: true }); return; }
-    if (t.dataset.accent) { if (t.dataset.accent === 'custom') { const picker = $('[data-custom-accent]'); if (picker) picker.click(); } if (studio.accent !== t.dataset.accent) { studio.accent = t.dataset.accent; refresh({ motion: true, colour: true }); } return; }
+
+    if (t.hasAttribute('data-swatch')) {
+      const hx = $('[data-color-hex]');
+      if (hx) hx.value = t.dataset.swatch;
+      $$('[data-swatch]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.swatch === t.dataset.swatch)));
+      return;
+    }
+    if (t.hasAttribute('data-color-cancel')) { const cd = $('[data-color-dialog]'); if (cd) cd.hidden = true; return; }
+    if (t.hasAttribute('data-color-set')) {
+      const hx = $('[data-color-hex]');
+      const v = normaliseHex(hx && hx.value);
+      if (!v) return;
+      applyColour(v);
+      const cd = $('[data-color-dialog]');
+      if (cd) cd.hidden = true;
+      return;
+    }
+    if (t.dataset.accent) { if (t.dataset.accent === 'custom') { const cd = $('[data-color-dialog]'); if (cd) { const hx = $('[data-color-hex]'); if (hx) hx.value = customHex(); $$('[data-swatch]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.swatch === customHex().toUpperCase()))); cd.hidden = false; } return; } if (studio.accent !== t.dataset.accent) { studio.accent = t.dataset.accent; refresh({ motion: true, colour: true }); } return; }
     if (t.dataset.trend) { studio.cards[studio.kind].trend = t.dataset.trend; refresh({ motion: true }); return; }
     if (t.dataset.kind) { select(t.dataset.kind, { scroll: false }); return; }
   });
@@ -499,24 +548,12 @@ export function openJourney({ state, subjects, today }) {
       paintPreviews({ motion: true });
       return;
     }
-    if (el.dataset.badge) {
-      const id = el.dataset.badge;
-      const list = (studio.badges || []).filter((x) => x !== id);
-      studio.badges = el.checked ? [...list, id] : list;
-      paintPreviews({ motion: true });
-      return;
+
     }
     if (el.dataset.field === 'until') { studio.cards[studio.kind].until = el.value || today; refresh({ motion: true }); return; }
   });
 
   dlg.addEventListener('input', (e) => {
-    if (e.target.hasAttribute('data-custom-accent')) {
-      studio.customAccent = e.target.value;
-      studio.accent = 'custom';
-      const dot = $('[data-accent="custom"]');
-      if (dot) dot.style.setProperty('--dot', studio.customAccent);
-      $$('[data-accent]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.accent === studio.accent)));
-      paintPreviews({ colour: true });
       return;
     }
     if (e.target.dataset.field === 'name') {
