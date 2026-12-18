@@ -414,6 +414,9 @@ export function journeyReference(style, pal, accent) {
     // Mono has no white disc: the field sits on the card's own dark surface and the mark
     // is carried by the rings, the rays and a light dot. Charcoal, grey and white only.
     discCore: mixHex(paper, s[3], 0.55),
+    // The disc's own circle and the dotted circle outside it, both light enough to read
+    // on the dark interior: the same two circles the reference cards carry.
+    discCircle: withAlpha(s[11], 0.85),
     dotted: withAlpha(s[10], 0.50),
     rays: s[10],
     ringInk: s[10],
