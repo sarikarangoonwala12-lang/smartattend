@@ -138,7 +138,7 @@ export function openJourney({ state, subjects, today }) {
     // Duo has no background row either: it is fixed to the mesh surface.
     background: studio.style === 'mono' ? 'gradient'
       : studio.style === 'duo' ? 'mesh'
-      : (['mesh', 'solid', 'gradient'].indexOf(studio.background) >= 0 ? studio.background : 'gradient'),
+      : (['solid', 'gradient'].indexOf(studio.background) >= 0 ? studio.background : 'gradient'),
     data: snapshot(state, subjects, studio, kind),
     icon,
   });
@@ -192,7 +192,7 @@ export function openJourney({ state, subjects, today }) {
       <div class="nj-controls">
         <section class="nj-group">
           <h3>Style</h3>
-          <div class="nj-tiles nj-styles">
+          <div class="nj-tiles nj-styles nj-bg2">
             ${STYLES.map(([id, label]) => `<button type="button" data-style="${id}" aria-pressed="${id === studio.style}"><span class="nj-swatch" style="${styleSwatch(id)}"><b>Aa</b></span><em>${label}</em></button>`).join('')}
           </div>
         </section>
