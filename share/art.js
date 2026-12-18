@@ -808,7 +808,8 @@ function duoMandala(ctx, cx, cy, side, weeks, pal, strokeSide = side, opts = {})
 function progressRing(ctx, cx, cy, size, progress, pal, centre, layer, bold) {
   if (layer !== 'content') {
     const r = size / 2;
-    glassDisc(ctx, cx, cy, r * 0.83, pal);
+    // Nothing is drawn inside the ring: the card's own surface shows through, with only
+    // the faint unlit track and the lit arc, and the percentage in the middle.
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
     ctx.strokeStyle = withAlphaHex(pal.ink, bold ? 0.17 : 0.12);
