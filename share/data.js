@@ -378,7 +378,10 @@ export function snapshot(state, subs, studio, kind) {
         type: 'ring',
         aspect: 1,
         maxH: 168,
-        progress: target != null && subPct != null ? Math.min(1, subPct / target) : 1,
+        // The ring lights to the percentage the card shows: at 86 the arc is 86% of the
+        // circle and the remaining 14% stays unlit. Below the target it reads as a warning.
+        progress: subPct != null ? Math.min(1, subPct / 100) : 1,
+        warn: subPct != null && target != null && subPct < target,
         centre: { value: subPct != null ? subPct + '%' : '—' },
       };
     }
