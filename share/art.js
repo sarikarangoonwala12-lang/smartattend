@@ -748,6 +748,17 @@ function duoMandala(ctx, cx, cy, side, weeks, pal, strokeSide = side, opts = {})
       ctx.fillStyle = bg;
       ctx.beginPath(); ctx.arc(cx, cy, blushR, 0, Math.PI * 2); ctx.fill();
     }
+    // The disc's own circle: the fine solid line the reference cards carry round the
+    // disc, the same 0.8 weight their glass disc is stroked with. Only styles that ask
+    // for it draw it.
+    if (opts.discCircle) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, fieldR, 0, Math.PI * 2);
+      // 2.1 units: the reference's disc circle measures 2 px at 336 wide.
+      ctx.lineWidth = 2.1;
+      ctx.strokeStyle = opts.discCircle;
+      ctx.stroke();
+    }
     // The single fine dotted ring, in the same off-white as the disc, sitting on its edge.
     ctx.fillStyle = opts.dotted || withAlphaHex(core, .58);
     for (let i = 0; i < 66; i++) {
@@ -1492,7 +1503,7 @@ function buildBlocks(ctx, card, d, { pal, markPal, w, t, scale, format, layer, r
               // v191 passed no disc, no blush colour and no ink overrides: the mark took
               // its fixed lavender disc and the accent's own deep dot.
               ? { whiteGlow: true }
-              : { whiteGlow: true, blush: true, disc: ref.disc, discCarriesBlush: ref.discCarriesBlush, blush: ref.blush, paper: ref.paper, rays: ref.rays, dot: ref.dot, dotted: ref.dotted, ringInk: ref.ringInk, ringAlphas: ref.ringAlphas, arcAlpha: ref.arcAlpha, discCore: ref.discCore, blushLight: ref.blushLight, blushDot: ref.blushDot });
+              : { whiteGlow: true, blush: true, disc: ref.disc, discCarriesBlush: ref.discCarriesBlush, blush: ref.blush, paper: ref.paper, rays: ref.rays, dot: ref.dot, dotted: ref.dotted, ringInk: ref.ringInk, ringAlphas: ref.ringAlphas, arcAlpha: ref.arcAlpha, discCore: ref.discCore, blushLight: ref.blushLight, blushDot: ref.blushDot, discCircle: ref.discCircle });
           } else if (card.kind === 'journey' && card.style === 'duo') {
             duoMandala(ctx, cx, y + s / 2, s, v.weeks, markPal, s);
           } else mandala(ctx, cx, y + s / 2, s, v.weeks, markPal);
