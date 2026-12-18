@@ -389,7 +389,7 @@ export function journeyReference(style, pal, accent) {
       divider: null,
       panelRim: null,
       panelShadow: null,
-      dotted: withAlpha(mixHex('#FFFDF6', a[2], 0.18), 0.34),
+      dotted: null,
     };
   }
 
