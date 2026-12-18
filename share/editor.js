@@ -104,6 +104,8 @@ function iconTile() {
 
 export function openJourney({ state, subjects, today }) {
   const studio = newStudio(today);
+  // Private preview selector: ordinary app URLs keep the current Duo surface.
+  const duoSurface = Number(new URLSearchParams(location.search).get('duoSurface'));
   studio.format = 'story';
   studio.badges = [];
   // custom accent: any hex the picker hands back, derived the same deterministic way
@@ -129,6 +131,7 @@ export function openJourney({ state, subjects, today }) {
     kind,
     format: 'story',
     style: studio.style,
+    duoSurface,
     accent: studio.accent === 'custom' ? customHex() : accentHex(studio.accent),
     typeface: 'classic',
     background: ['mesh', 'solid', 'gradient'].indexOf(studio.background) >= 0 ? studio.background : 'gradient',
