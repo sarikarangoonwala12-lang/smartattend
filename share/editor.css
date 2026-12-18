@@ -88,6 +88,8 @@
 .nj-tiles { display: grid; gap: 8px; }
 .nj-styles, .nj-sizes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .nj-styles { gap: 32px; }
+/* the background row has two options, so they share the full width with a wider gap */
+.nj-bg2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px; }
 .nj-tiles button {
   touch-action: manipulation;
   display: grid; justify-items: center; gap: 7px; padding: 0;
