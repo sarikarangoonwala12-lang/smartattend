@@ -206,8 +206,9 @@ function backdropBase(ctx, w, h, pal, variant) {
   ctx.restore();
 }
 
+// Only Colorful chooses a background, and it offers the two it can actually paint on a
+// gradient card: the mesh belongs to Duo, which is fixed to it.
 export const BACKGROUNDS = [
-  ['mesh', 'Mesh'],
   ['solid', 'Solid'],
   ['gradient', 'Gradient'],
 ];
@@ -1547,4 +1548,4 @@ export function exportCard(card, { scale = 3 } = {}) {
   const ctx = canvas.getContext('2d');
   paintCard(ctx, card, { pixelScale: scale, scale: 1 });
   return canvas;
-                                  }
+      }
