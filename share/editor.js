@@ -222,6 +222,12 @@ export function openJourney({ state, subjects, today }) {
                 <div class="nj-metric-menu" role="group" aria-label="Main Number choices" data-metric-menu></div>
               </details>
             </div>
+            <div class="nj-setting" data-subject-row hidden>
+              <label for="nj-subject">${ICONS.number} Subject</label>
+              <div class="nj-date-pill">
+                <select id="nj-subject" data-field="subject"></select>
+              </div>
+            </div>
             <div class="nj-setting nj-words">
               <span>${ICONS.words} Words</span>
               <button type="button" data-command="next-quote" aria-label="Next words">${ICONS.shuffle}<span>Next</span></button>
@@ -419,6 +425,20 @@ export function openJourney({ state, subjects, today }) {
     setText($('[data-metric-value]'), choices.find(([id]) => id === selected)?.[1] || defaultLabel);
     const menuHTML = choices.map(([id, label]) => `<button type="button" data-metric-option="${id}" ${id === selected ? 'aria-current="true"' : ''}><span aria-hidden="true">${id === selected ? '✓' : ''}</span>${esc(label)}</button>`).join('');
     if (menuHTML !== menuCache) { menuCache = menuHTML; $('[data-metric-menu]').innerHTML = menuHTML; }
+    // The Subject card can be about any subject: the picker lists them by attendance
+    // percentage, highest first, and the card follows the pick.
+    const subjRow = $('[data-subject-row]');
+    const subjSel = $('[data-field="subject"]');
+    if (subjRow && subjSel) {
+      const choices = kind === 'naam' ? (snapshot(state, subjects, studio, 'naam').subjects || []) : [];
+      subjRow.hidden = !choices.length;
+      if (choices.length) {
+        const html = choices.map((c) => `<option value="${esc(c.id)}">${esc(c.name)} · ${c.p}%</option>`).join('');
+        if (subjSel.innerHTML !== html) subjSel.innerHTML = html;
+        const want = choices.some((c) => c.id === studio.subject) ? studio.subject : choices[0].id;
+        if (subjSel.value !== want) subjSel.value = want;
+      }
+    }
     const until = studio.cards[kind].until;
     $('[data-field="until"]').value = until;
     setText($('[data-date-label]'), dateLabel(until));
@@ -572,6 +592,7 @@ export function openJourney({ state, subjects, today }) {
       return;
     }
     if (el.dataset.field === 'until') { studio.cards[studio.kind].until = el.value || today; refresh({ motion: true }); return; }
+    if (el.dataset.field === 'subject') { studio.subject = el.value; refresh({ motion: true }); return; }
   });
 
   dlg.addEventListener('input', (e) => {
