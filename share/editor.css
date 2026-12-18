@@ -90,6 +90,9 @@
 .nj-styles { gap: 32px; }
 /* the background row has two options, so they share the full width with a wider gap */
 .nj-bg2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px; }
+/* the subject picker sits in the sheet like the date pill, not as a system control */
+.nj-date-pill select { appearance: none; -webkit-appearance: none; background: transparent; border: 0; color: #fff; font: inherit; padding: 2px 0; max-width: 100%; }
+.nj-date-pill select option { background: #202024; color: #fff; }
 .nj-tiles button {
   touch-action: manipulation;
   display: grid; justify-items: center; gap: 7px; padding: 0;
