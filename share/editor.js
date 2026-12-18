@@ -227,6 +227,7 @@ export function openJourney({ state, subjects, today }) {
               <div class="nj-date-pill">
                 <select id="nj-subject" data-field="subject"></select>
               </div>
+              <input id="nj-subject-name" type="text" maxlength="40" data-field="subject-name" placeholder="Or type any subject name">
             </div>
             <div class="nj-setting nj-words">
               <span>${ICONS.words} Words</span>
@@ -437,6 +438,8 @@ export function openJourney({ state, subjects, today }) {
         if (subjSel.innerHTML !== html) subjSel.innerHTML = html;
         const want = choices.some((c) => c.id === studio.subject) ? studio.subject : choices[0].id;
         if (subjSel.value !== want) subjSel.value = want;
+        const nameInput = $('[data-field="subject-name"]');
+        if (nameInput && nameInput.value !== (studio.subjectName || '')) nameInput.value = studio.subjectName || '';
       }
     }
     const until = studio.cards[kind].until;
@@ -596,6 +599,11 @@ export function openJourney({ state, subjects, today }) {
   });
 
   dlg.addEventListener('input', (e) => {
+    if (e.target.dataset.field === 'subject-name') {
+      studio.subjectName = e.target.value.slice(0, 40);
+      paintPreviews({ motion: true });
+      return;
+    }
     if (e.target.dataset.field === 'name') {
       studio.name = e.target.value.slice(0, 30);
       $('[data-name-count]').textContent = `${studio.name.length}/30`;
