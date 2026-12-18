@@ -387,32 +387,44 @@ export function openJourney({ state, subjects, today }) {
   const onMotionPreference = (event) => { if (event.matches) activeSpring?.finish(); };
   reducedMotion.addEventListener('change', onMotionPreference);
 
+  // The rows are rebuilt only when their markup actually changes. Re-writing the same
+  // HTML on every style switch destroyed and recreated the rows under the finger, which
+  // is what made the sheet jump when the background row appeared or went away.
+  let rowsHTML = null;
   function renderRows() {
     const kind = studio.kind;
     const elements = KIND_ELEMENTS[kind];
-    $('[data-rows]').innerHTML = TOGGLES.map((el) => {
+    const html = TOGGLES.map((el) => {
       const on = !studio.hidden.includes(el);
       const blocked = (!elements.includes(el) && !(el === 'daysChanted' && elements.includes('lifetime'))) || (el === 'message' && studio.format === 'square');
       return `<label class="nj-row${blocked ? ' is-blocked' : ''}"><span>${ICONS[el]}${esc(ELEMENT_TITLES[el])}</span>
         <input type="checkbox" data-toggle="${el}" ${on && !blocked ? 'checked' : ''} ${blocked ? 'disabled' : ''}>
         <i class="nj-switch" aria-hidden="true"></i></label>`;
     }).join('');
+    if (html === rowsHTML) return;
+    rowsHTML = html;
+    $('[data-rows]').innerHTML = html;
   }
 
+  // Text is written only when it changes: a style switch leaves every label exactly as
+  // it was, so nothing under the finger is torn down and rebuilt.
+  const setText = (el, text) => { if (el && el.textContent !== text) el.textContent = text; };
+  let menuCache = null;
   function renderSelectors() {
     const kind = studio.kind;
     const defaultLabel = kind === 'naam' ? 'Subject name' : kind === 'words' ? 'Quote' : '';
     const selected = studio.metrics[kind] || (defaultLabel ? '' : KIND_METRICS[kind][0]);
     const choices = KIND_METRICS[kind].map((id) => [id, METRIC_TITLES[id]]);
     if (defaultLabel) choices.unshift(['', defaultLabel]);
-    $('[data-metric-value]').textContent = choices.find(([id]) => id === selected)?.[1] || defaultLabel;
-    $('[data-metric-menu]').innerHTML = choices.map(([id, label]) => `<button type="button" data-metric-option="${id}" ${id === selected ? 'aria-current="true"' : ''}><span aria-hidden="true">${id === selected ? '✓' : ''}</span>${esc(label)}</button>`).join('');
+    setText($('[data-metric-value]'), choices.find(([id]) => id === selected)?.[1] || defaultLabel);
+    const menuHTML = choices.map(([id, label]) => `<button type="button" data-metric-option="${id}" ${id === selected ? 'aria-current="true"' : ''}><span aria-hidden="true">${id === selected ? '✓' : ''}</span>${esc(label)}</button>`).join('');
+    if (menuHTML !== menuCache) { menuCache = menuHTML; $('[data-metric-menu]').innerHTML = menuHTML; }
     const until = studio.cards[kind].until;
     $('[data-field="until"]').value = until;
-    $('[data-date-label]').textContent = dateLabel(until);
+    setText($('[data-date-label]'), dateLabel(until));
     $('[data-only="chart"]').hidden = kind !== 'chart';
     $('[data-command="next-quote"]').disabled = studio.format === 'square' && kind !== 'words';
-    $('[data-name-count]').textContent = `${studio.name.length}/30`;
+    setText($('[data-name-count]'), `${studio.name.length}/30`);
   }
 
   function refresh({ previews = true, motion = false, colour = false } = {}) {
@@ -427,7 +439,7 @@ export function openJourney({ state, subjects, today }) {
     $$('.nj-slide').forEach((b) => b.setAttribute('aria-current', String(b.dataset.kind === studio.kind)));
     $$('[data-dot]').forEach((d) => d.setAttribute('data-active', String(d.dataset.dot === studio.kind)));
     const name = KINDS.find(([id]) => id === studio.kind)[1];
-    $('.nj-current').textContent = name;
+    setText($('.nj-current'), name);
     renderRows();
     renderSelectors();
     if (previews) paintPreviews({ motion, colour });
@@ -527,7 +539,9 @@ export function openJourney({ state, subjects, today }) {
       refresh({ motion: true });
       return;
     }
-    if (t.dataset.style) { if (studio.style !== t.dataset.style) { studio.style = t.dataset.style; refresh({ motion: true, colour: true }); } return; }
+    // A style switch inserts or removes a row and repaints the card where it stands. It
+    // does not replay the card's entrance animation: the preview stays put.
+    if (t.dataset.style) { if (studio.style !== t.dataset.style) { studio.style = t.dataset.style; refresh({ motion: false }); } return; }
     if (t.hasAttribute('data-swatch')) {
       const hx = $('[data-color-hex]');
       if (hx) hx.value = t.dataset.swatch;
