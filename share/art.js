@@ -704,7 +704,7 @@ function duoMandala(ctx, cx, cy, side, weeks, pal, strokeSide = side, opts = {})
     const shapes = [[-98, 32 / 46], [-124, 31 / 46], [-151, 33 / 46], [-178, 6 / 46],
       [-193, 7 / 46], [-225, 16 / 46], [-232, 23 / 46]];
     const half = ringRadius * .039 / 2;
-    let l = r * .33, rt = r * .33, up = r * .33, dn = r * .33;
+    let l = r * .305, rt = r * .305, up = r * .305, dn = r * .305;
     const dotR = r * .355 + Math.max(.34, r * .0042);
     l = Math.max(l, dotR); rt = Math.max(rt, dotR); up = Math.max(up, dotR); dn = Math.max(dn, dotR);
     shapes.forEach(([deg, ratio]) => {
@@ -724,9 +724,9 @@ function duoMandala(ctx, cx, cy, side, weeks, pal, strokeSide = side, opts = {})
     // edge, a single fine dotted ring at that edge, one dot at the centre, and the rays
     // outside on the card. The only changes from the reference are the disc's colour,
     // the dot's colour and a quiet blush around the dot.
-    // The disc fills to the ring, as the reference's does: its edge is the dotted ring,
-    // not a smaller circle with the ring floating outside it.
-    const fieldR = r * .33;
+    // The disc keeps the old Colorful card's radius and light exactly. The dotted ring
+    // sits outside it, as the reference's does.
+    const fieldR = r * .305;
     const core = opts.discCore || '#FFFDF6';
     const field = ctx.createRadialGradient(cx, cy, 0, cx, cy, fieldR);
     // The reference's disc is a flat field that holds its brightness almost to the ring
@@ -749,7 +749,7 @@ function duoMandala(ctx, cx, cy, side, weeks, pal, strokeSide = side, opts = {})
       ctx.beginPath(); ctx.arc(cx, cy, blushR, 0, Math.PI * 2); ctx.fill();
     }
     // The single fine dotted ring, in the same off-white as the disc, sitting on its edge.
-    ctx.fillStyle = withAlphaHex(core, .58);
+    ctx.fillStyle = opts.dotted || withAlphaHex(core, .58);
     for (let i = 0; i < 66; i++) {
       const a = (-112 + i * (360 / 66)) * Math.PI / 180;
       ctx.beginPath();
@@ -1548,4 +1548,4 @@ export function exportCard(card, { scale = 3 } = {}) {
   const ctx = canvas.getContext('2d');
   paintCard(ctx, card, { pixelScale: scale, scale: 1 });
   return canvas;
-      }
+}
