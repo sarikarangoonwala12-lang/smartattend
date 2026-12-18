@@ -282,10 +282,26 @@ export function snapshot(state, subs, studio, kind) {
   const topSubject = subjectName(subjectRows[0]?.id);
   // The subject picker ranks every subject by attendance percentage, highest first, and
   // the Subject card follows the pick. With no pick the highest percentage leads.
-  const subjectChoices = [...subjectRows]
-    .sort((a, b) => b.p - a.p || b.a - a.a)
-    .map((s) => ({ id: s.id, name: subjectName(s.id), p: s.p, a: s.a, c: s.c }));
-  const pickedSubject = subjectChoices.find((s) => s.id === studio.subject) || subjectChoices[0] || null;
+  // Every subject the user has, in every semester, not only the ones with records in the
+  // current range: a subject with no classes in the window is listed at 0% rather than
+  // left out. Ranked by attendance percentage, highest first.
+  const seen = new Map(subjectRows.map((s) => [s.id, s]));
+  const subjectChoices = (state.subjects || [])
+    .filter((s) => s && s.id)
+    .map((s) => {
+      const row = seen.get(s.id);
+      return { id: s.id, name: s.name || '', p: row ? row.p : 0, a: row ? row.a : 0, c: row ? row.c : 0 };
+    })
+    .sort((a, b) => b.p - a.p || b.a - a.a || a.name.localeCompare(b.name));
+  // A name typed by hand wins for the title, so a subject the app does not hold yet can
+  // still be on the card. If the typed name is one of his subjects, that subject's own
+  // numbers are used rather than the picked one's.
+  const typedSubject = String(studio.subjectName || '').trim();
+  const typedMatch = typedSubject
+    ? subjectChoices.find((s) => s.name.toLowerCase() === typedSubject.toLowerCase())
+    : null;
+  const pickedSubject = typedMatch || subjectChoices.find((s) => s.id === studio.subject) || subjectChoices[0] || null;
+  const naamTitle = typedSubject || pickedSubject?.name || topSubject;
 
   const chartSeries = (() => {
     let ra = 0, rc = 0;
@@ -422,8 +438,8 @@ export function snapshot(state, subs, studio, kind) {
     subjects: subjectChoices,
     subject: pickedSubject ? pickedSubject.id : '',
     // the naam card prints the subject large as its tablet, so the chip would repeat it
-    chip: show('chip') && topSubject && kind !== 'recap' && !(kind === 'naam' && !studio.metrics.naam) ? (kind === 'naam' ? (pickedSubject?.name || topSubject) : topSubject) : null,
-    tablet: kind === 'recap' ? (semName ? semName + (yearLabel ? ' · ' + yearLabel : '') : null) : (studio.metrics.naam && kind === 'naam' ? null : (kind === 'naam' ? (pickedSubject?.name || topSubject) : topSubject)),
+    chip: show('chip') && topSubject && kind !== 'recap' && !(kind === 'naam' && !studio.metrics.naam) ? (kind === 'naam' ? naamTitle : topSubject) : null,
+    tablet: kind === 'recap' ? (semName ? semName + (yearLabel ? ' · ' + yearLabel : '') : null) : (studio.metrics.naam && kind === 'naam' ? null : (kind === 'naam' ? naamTitle : topSubject)),
     quote: kind === 'words' && !studio.metrics.words ? { text: QUOTES[studio.quote % QUOTES.length] } : null,
     // The Subject card's pill carries the attended and conducted counts, so the line under
     // the subject name would only repeat it.
