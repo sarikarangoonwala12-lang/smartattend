@@ -477,12 +477,14 @@ function statsPanel(ctx, stats, x, y, w, pal, scale, type, duoRef = false, ref =
   if (ref && ref.pill) {
     // The reference app puts the stats in one translucent pill sitting on the card,
     // with no rules between the cells and no shadow: the card shows through it.
-    rr(ctx, x, y, w, h, 14 * s);
+    // The same geometry as the Duo card's panel: an 18 corner, its rim a hair inside
+    // the edge, and the rules inset 13 from the top and 15 from the bottom.
+    rr(ctx, x, y, w, h, 18 * s);
     ctx.fillStyle = ref.pill.fill;
     ctx.fill();
     ctx.strokeStyle = ref.pill.rim;
     ctx.lineWidth = 0.8 * s;
-    rr(ctx, x + 0.4 * s, y + 0.4 * s, w - 0.8 * s, h - 0.8 * s, 13.6 * s);
+    rr(ctx, x + 0.4 * s, y + 0.4 * s, w - 0.8 * s, h - 0.8 * s, 17.6 * s);
     ctx.stroke();
     // A hair of light along the pill's top edge, so it reads as glass on the card
     // rather than as a flat rounded rectangle.
@@ -490,7 +492,7 @@ function statsPanel(ctx, stats, x, y, w, pal, scale, type, duoRef = false, ref =
     shine.addColorStop(0, ref.pill.shine || 'rgba(255,255,255,0.30)');
     shine.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.save();
-    rr(ctx, x + 1 * s, y + 1 * s, w - 2 * s, h - 2 * s, 13 * s);
+    rr(ctx, x + 1 * s, y + 1 * s, w - 2 * s, h - 2 * s, 17 * s);
     ctx.clip();
     ctx.fillStyle = shine;
     ctx.fillRect(x, y, w, h * 0.5);
@@ -498,7 +500,7 @@ function statsPanel(ctx, stats, x, y, w, pal, scale, type, duoRef = false, ref =
     // Hairlines between the four cells, in the pill's own off-white family and inset
     // from its top and bottom edge so they never touch the rim.
     if (stats.length > 1) {
-      const top = y + 10 * s, bot = y + h - 10 * s;
+      const top = y + 13 * s, bot = y + h - 15 * s;
       const dv = ref.pill.divider || 'rgba(0,0,0,0.10)';
       for (let i = 1; i < stats.length; i++) {
         const lx = Math.round((x + padH + cellW * i) * 2) / 2;
@@ -701,8 +703,8 @@ function duoMandala(ctx, cx, cy, side, weeks, pal, strokeSide = side, opts = {})
     const shapes = [[-98, 32 / 46], [-124, 31 / 46], [-151, 33 / 46], [-178, 6 / 46],
       [-193, 7 / 46], [-225, 16 / 46], [-232, 23 / 46]];
     const half = ringRadius * .039 / 2;
-    let l = r * .305, rt = r * .305, up = r * .305, dn = r * .305;
-    const dotR = r * .335 + Math.max(.34, r * .0042);
+    let l = r * .33, rt = r * .33, up = r * .33, dn = r * .33;
+    const dotR = r * .355 + Math.max(.34, r * .0042);
     l = Math.max(l, dotR); rt = Math.max(rt, dotR); up = Math.max(up, dotR); dn = Math.max(dn, dotR);
     shapes.forEach(([deg, ratio]) => {
       const a = deg * Math.PI / 180;
@@ -721,9 +723,14 @@ function duoMandala(ctx, cx, cy, side, weeks, pal, strokeSide = side, opts = {})
     // edge, a single fine dotted ring at that edge, one dot at the centre, and the rays
     // outside on the card. The only changes from the reference are the disc's colour,
     // the dot's colour and a quiet blush around the dot.
-    const fieldR = r * .305;
+    // The disc fills to the ring, as the reference's does: its edge is the dotted ring,
+    // not a smaller circle with the ring floating outside it.
+    const fieldR = r * .33;
     const core = opts.discCore || '#FFFDF6';
     const field = ctx.createRadialGradient(cx, cy, 0, cx, cy, fieldR);
+    // The reference's disc is a flat field that holds its brightness almost to the ring
+    // and then stops: it reads as a disc, not as a glow with no edge. The fade here is
+    // only the last 15% of the radius, so the disc's visible size matches the ring.
     field.addColorStop(0, core);
     field.addColorStop(.52, core);
     field.addColorStop(.80, withAlphaHex(core, .90));
@@ -745,7 +752,7 @@ function duoMandala(ctx, cx, cy, side, weeks, pal, strokeSide = side, opts = {})
     for (let i = 0; i < 66; i++) {
       const a = (-112 + i * (360 / 66)) * Math.PI / 180;
       ctx.beginPath();
-      ctx.arc(cx + Math.cos(a) * r * .335, cy + Math.sin(a) * r * .335, Math.max(.34, r * .0042), 0, Math.PI * 2);
+      ctx.arc(cx + Math.cos(a) * r * .355, cy + Math.sin(a) * r * .355, Math.max(.34, r * .0042), 0, Math.PI * 2);
       ctx.fill();
     }
   } else {
@@ -785,7 +792,8 @@ function duoMandala(ctx, cx, cy, side, weeks, pal, strokeSide = side, opts = {})
   // drawn with the field above; there is no dark halo and no bright core.
   const dotColour = opts.blushDot || dot;
   ctx.fillStyle = cssColor(dotColour);
-  ctx.beginPath(); ctx.arc(cx, cy, Math.max(2.1, r * .026), 0, Math.PI * 2); ctx.fill();
+  // 3.5, the reference dot's radius at the mark's size, not a scaled one.
+  ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI * 2); ctx.fill();
 }
 
 function progressRing(ctx, cx, cy, size, progress, pal, centre, layer, bold) {
@@ -1291,7 +1299,9 @@ export function paintCard(ctx, card, opts = {}) {
 function buildBlocks(ctx, card, d, { pal, markPal, w, t, scale, format, layer, recordVisual, avail, ref, journeyRef, duoShipped }) {
   const out = {};
   const kind = card.kind;
-  const duoMessageOff = kind === 'journey' && card.style === 'duo' && format === 'story' && !d.message;
+  // The reference Journey card sizes its number at 69 with a 15/19 caption when no
+  // message is set, on every style: the composition is the reference's, not Duo's alone.
+  const journeyNoMessage = kind === 'journey' && format === 'story' && !d.message;
 
   if (d.chip) {
     const chipMax = w * 0.72;
@@ -1414,11 +1424,11 @@ function buildBlocks(ctx, card, d, { pal, markPal, w, t, scale, format, layer, r
       },
     };
   } else if (d.hero && d.hero.value) {
-    const size = (duoMessageOff ? 69 : d.hero.giant ? t.giant : t.hero) * scale;
+    const size = (journeyNoMessage ? 69 : d.hero.giant ? t.giant : t.hero) * scale;
     const weight = d.hero.weight || 300;
     const fit = fitNumber(ctx, d.hero.value, size, w, SERIF, weight);
-    const capSize = duoMessageOff ? 15 : 13;
-    const capLead = duoMessageOff ? 19 : 17;
+    const capSize = journeyNoMessage ? 15 : 13;
+    const capLead = journeyNoMessage ? 19 : 17;
     const capF = font(capSize * scale, SANS, 400);
     const capLines = wrap(ctx, d.hero.caption || '', w, capF, 0, 4);
     const h = fit.size * 1.02 + (capLines.length ? 4 + capLines.length * capLead * scale : 0);
@@ -1537,4 +1547,4 @@ export function exportCard(card, { scale = 3 } = {}) {
   const ctx = canvas.getContext('2d');
   paintCard(ctx, card, { pixelScale: scale, scale: 1 });
   return canvas;
-                     }
+                                  }
