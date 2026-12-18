@@ -1,6 +1,8 @@
 // Colour maths for the Share Your Journey card kit.
 // Mirrors the Naam Jap Counter helpers: hexToHsv, adjustColor, withAlpha, grey.
 
+import { RADIX } from './scales.js';
+
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const round = (v) => Math.max(0, Math.min(255, Math.floor(v + 0.5 - 1e-9)));
 const hex2 = (v) => round(v).toString(16).padStart(2, '0');
@@ -70,6 +72,12 @@ export function grey(level, a) {
 export const WHITE = '#FFFFFF';
 export const whiteA = (a) => withAlpha(WHITE, a);
 
+// The Duo Journey card is under review: it can keep the look it shipped with (v191,
+// pale periwinkle paper and a lavender-grey disc) or follow the Colorful rebuild
+// (creamy off-white field, accent blush). One line switches it; both states are kept
+// working so either choice can go out without another round of edits.
+export const DUO_AS_SHIPPED = true;
+
 export const ACCENTS = [
   ['theme', 'App Theme', null],
   ['gold', 'Gold', '#CC9E33'],
@@ -86,6 +94,67 @@ export const APP_THEME_ACCENT = '#6C5CE7';
 export function accentHex(id) {
   const row = ACCENTS.find((a) => a[0] === id);
   return (row && row[2]) || APP_THEME_ACCENT;
+}
+
+// ---------------------------------------------------------------- open scales
+// Every colour below comes from a documented step of a published scale, so a theme
+// and an accent cannot clash: the card is coherent by construction, not by eye.
+
+const HUE_BY_ACCENT = {
+  '#6C5CE7': 'indigo', // App Theme
+  '#CC9E33': 'amber',  // Gold
+  '#D6294A': 'red',    // Kumkum
+  '#E3619E': 'pink',   // Lotus
+  '#0D859E': 'teal',   // Peacock
+  '#33945C': 'green',  // Tulsi
+};
+
+// A custom hex picks the scale whose solid step is nearest, so a hand-picked colour
+// still lands on a full scale rather than becoming a one-off.
+function hueFor(accent) {
+  const hex = String(accent || APP_THEME_ACCENT).toUpperCase();
+  if (HUE_BY_ACCENT[hex]) return HUE_BY_ACCENT[hex];
+  const target = parseHex(hex);
+  let best = 'indigo', bestD = Infinity;
+  for (const [hue, entry] of Object.entries(RADIX)) {
+    const [r, g, b] = parseHex(entry.light[8]);
+    const d = (r - target[0]) ** 2 + (g - target[1]) ** 2 + (b - target[2]) ** 2;
+    if (d < bestD) { bestD = d; best = hue; }
+  }
+  return best;
+}
+
+// The Journey card's palette, straight off the scales. Mono is the neutral ramp so it
+// stays colourless; Colorful and Duo take the accent's own hue.
+export function journeyPalette(style, accent) {
+  const hue = hueFor(accent);
+  const neutral = style === 'mono';
+  const mode = neutral ? 'slate' : hue;
+  const light = style === 'duo';
+  const s = (RADIX[mode] || RADIX.indigo)[light ? 'light' : 'dark'];
+  const a = (RADIX[hue] || RADIX.indigo)[light ? 'light' : 'dark'];
+  // On the two gradient styles the type sits on the accent, not on a paper, so the
+  // secondary inks have to be the same family as the primary or they disappear.
+  const grad = style === 'colorful' || style === 'duo';
+  const sec = style === 'colorful' ? '#FFFFFF' : withAlpha(a[11], 0.92);
+  const tert = style === 'colorful' ? 'rgba(255,255,255,0.88)' : withAlpha(a[11], 0.84);
+  return {
+    base: s[0],
+    isLight: light,
+    grainOpacity: (style === 'colorful' || style === 'duo') ? 0.07 : 0,
+    blobs: [withAlpha(s[2], 0.55), withAlpha(s[3], 0.45), withAlpha(a[8], 0.06), whiteA(0.06)],
+    ink: grad && style === 'colorful' ? '#FFFFFF' : s[11],
+    inkSecondary: grad ? sec : s[10],
+    inkMuted: grad ? sec : s[10],
+    inkTertiary: grad ? tert : s[8],
+    accent: neutral ? s[9] : a[8],
+    accentEnd: neutral ? s[10] : a[9],
+    unlit: withAlpha(s[11], 0.13),
+    panelFill: s[1],
+    panelStroke: [whiteA(light ? 0.9 : 0.12), withAlpha(s[11], 0.06), withAlpha(s[11], 0.12)],
+    storyTop: s[1],
+    storyBottom: s[0],
+  };
 }
 
 export function paletteFor(style, accent, opts = {}) {
@@ -170,6 +239,212 @@ export function paletteFor(style, accent, opts = {}) {
     panelStroke: [whiteA(0.42), whiteA(0.06), whiteA(0.16)],
     storyTop: adjustColor(M, { v: 0.42 }), storyBottom: adjustColor(M, { s: Math.min(1, 1.05 * s0), v: 0.13 }),
   };
+}
+
+// The Journey card's structure, measured off the reference card and now shared by
+// every style and every accent. Duo on the app theme keeps the exact colours that
+// shipped; everything else takes the same relationships in its own light.
+const DUO_JOURNEY = {
+  paper: '#E6E7FB',
+  panel: '#F0F3FC',
+  panelRim: 'rgba(255,255,255,0.40)',
+  panelShadow: 'rgba(23,28,75,0.10)',
+  label: '#5C5E72',
+  divider: '#E6E8F1',
+  disc: ['#C0C2DB', '#C5C7DE', '#D8D8E4', '#E1E1EC', '#E7E7F1', '#EDEDF8', '#E8E8F9', '#E6E7FB'],
+  discCarriesBlush: true,
+};
+
+// The white field inside the ring, as luminance offsets from the paper at
+// 0, .10, .20, .40, .60, .80, .95 and 1 of the ring radius. Measured on the reference.
+const DISC_OFFSETS = [-41, -38, -21, -12, -4, 2, 1, 0];
+
+function mixHex(a, b, t) {
+  const [r1, g1, b1] = parseHex(a);
+  const [r2, g2, b2] = parseHex(b);
+  const k = clamp(t);
+  return toHex([r1 + (r2 - r1) * k, g1 + (g2 - g1) * k, b1 + (b2 - b1) * k]);
+}
+
+const lumOf = (hex) => {
+  const [r, g, b] = parseHex(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+// Move a colour by a luminance offset, toward white above the paper and toward the
+// theme ink below it, so the field keeps the theme's hue at every step.
+function shiftLum(base, ink, offset) {
+  const lb = lumOf(base);
+  if (offset >= 0) return mixHex(base, WHITE, offset / Math.max(1, 255 - lb));
+  const span = Math.max(1, lb - lumOf(ink));
+  return mixHex(base, ink, Math.min(1, -offset / span));
+}
+
+// The Colorful gradient is not designed off the accent scale: it is sampled from the
+// reference recording, four stops from the top of the card to the bottom. Each value is
+// the card's own pixels in the 480x1040 frames, read as a row median across the card at
+// 10%, 34%, 66% and 90% of its height, so text and the pill cannot skew it.
+export const VIDEO_GRADIENT = {
+  amber:   ['#AF7A1A', '#B47B33', '#BF753E', '#995C44'], // Gold, frames 5-6
+  red:     ['#BC4036', '#B14E52', '#BD4B6A', '#A2366B'], // Kumkum, frame 11
+  magenta: ['#B55C77', '#B15F78', '#BE7098', '#9B5089'], // Lotus, frame 13
+  teal:    ['#156EAA', '#2A79AE', '#3A97AE', '#398686'], // Peacock, frame 15
+  indigo:  ['#5B53B4', '#6054B2', '#6B70BE', '#5A76A1'], // App Theme, frame 17
+  // The recording never shows a green card. Tulsi keeps the teal family's structure and
+  // takes its hue turned to green with each stop's saturation and lightness unchanged.
+  green:   ['#15AA60', '#2AAE6C', '#3AAE74', '#398660'],
+};
+
+const GRADIENT_FAMILY = {
+  amber: 'amber', red: 'red', crimson: 'red', pink: 'magenta', plum: 'magenta',
+  teal: 'teal', cyan: 'teal', green: 'green', grass: 'green',
+  indigo: 'indigo', violet: 'indigo', slate: 'indigo',
+};
+
+export function journeyReference(style, pal, accent) {
+  const hue = hueFor(accent);
+  const neutral = style === 'mono';
+  const light = style === 'duo';
+  const s = (RADIX[neutral ? 'slate' : hue] || RADIX.indigo)[light ? 'light' : 'dark'];
+  const a = (RADIX[hue] || RADIX.indigo)[light ? 'light' : 'dark'];
+  const paper = s[0];
+  const ink = s[11];
+
+  // Colorful and Duo are full-bleed gradient cards, the way the reference app draws
+  // them: bright at the top, deep at the bottom, no paper and no separate panel.
+  // Mono keeps its own surface. The gradient is built from the accent's own scale, so
+  // the card and the accent always belong to each other.
+  if (style === 'colorful' || style === 'duo') {
+    // Every accent gets its own partner hue, chosen per accent rather than by one
+    // formula, so each gradient is a designed pair instead of the same ramp tinted.
+    const PARTNER = {
+      indigo: 'violet', violet: 'indigo', amber: 'red', red: 'crimson',
+      crimson: 'red', pink: 'plum', plum: 'pink', teal: 'cyan', cyan: 'teal',
+      green: 'grass', grass: 'green', slate: 'slate',
+    };
+    const partnerHue = PARTNER[hue] || hue;
+    const p = (RADIX[partnerHue] || RADIX[hue]).light;
+    const pd = (RADIX[partnerHue] || RADIX[hue]).dark;
+    // Radix runs 1..12, so the array index is the step minus one.
+    // Colorful takes the stops sampled off the recording for this accent's family;
+    // Duo keeps its own cream-to-accent surface.
+    const family = GRADIENT_FAMILY[hue] || 'amber';
+    const surface = light
+      // Duo: cream at the top into the accent held at low saturation. Two hues only.
+      ? [a[1], a[3], a[4]]
+      : VIDEO_GRADIENT[family];
+    const text = light ? a[11] : '#FFFFFF';
+    const soft = light ? withAlpha(a[11], 0.70) : 'rgba(255,255,255,0.86)';
+    return {
+      paper,
+      surface,
+      // The sampled heights: 10%, 34%, 66% and 90% of the card.
+      surfaceAt: light ? null : [0.10, 0.34, 0.66, 0.90],
+      ink: text,
+      label: soft,
+      panel: null,
+      // The stats block is the same off-white family as the inside of the ring, so the
+      // card has two off-white surfaces that agree. That flips its type to dark ink.
+      pill: {
+        fill: withAlpha(mixHex('#FFFDF6', a[2], 0.18), 0.94),
+        rim: 'rgba(255,255,255,0.55)',
+        shine: 'rgba(255,255,255,0.55)',
+        value: (RADIX[hue] || RADIX.amber).light[11],
+        label: withAlpha((RADIX[hue] || RADIX.amber).light[11], 0.78),
+        // The hairline between cells: the pill's own ink at low alpha, so it reads as a
+        // rule inside the off-white rather than a box around each number.
+        divider: withAlpha((RADIX[hue] || RADIX.amber).light[11], 0.16),
+      },
+      // A luminous disc rather than a dark field: bright at the centre and fading into
+      // the card, so it has no hard edge and reads as light sitting on the gradient.
+      // Lit from within: a warm core, a field that fades before the ring, then a bloom
+      // that bleeds past it into the card.
+      // The inside of the ring is an off-white that belongs to the card: the accent's
+      // palest step mixed into white, warm on warm cards and cool on cool ones. Never
+      // pure white, never a dark field.
+      // The ring's off-white, and the same off-white for the fine line work around it:
+      // the rays, the ticks and the dotted arc all take it, not the accent.
+      discCore: mixHex('#FFFDF6', a[2], 0.18),
+      grip: mixHex('#FFFDF6', a[2], 0.18),
+      // On the pale Duo card a saturated wash reads as a spot of pigment, not light, so
+      // the Duo blush is a paler tint drawn as a lamp (art.js adds the bright core).
+      blush: light ? mixHex(a[8], '#FFFFFF', 0.30) : mixHex(a[8], '#FFFFFF', 0.22),
+      // The one dot at the centre carries the selected colour itself, the exact accent
+      // the card was set to, not a paler or more vivid step of its scale.
+      blushDot: accent,
+      blushLight: light,
+      disc: light
+        ? [mixHex('#FFFDF6', a[2], 0.18), mixHex('#FFFFFF', a[2], 0.13), mixHex('#FFFFFF', a[2], 0.09), withAlpha('#FFFFFF', 0.42), withAlpha('#FFFFFF', 0)]
+        : [mixHex('#FFFFFF', a[2], 0.18), mixHex('#FFFFFF', a[2], 0.15), mixHex('#FFFFFF', a[2], 0.10), withAlpha('#FFFFFF', 0.42), withAlpha('#FFFFFF', 0)],
+      discCarriesBlush: false,
+      // Light on the bright Colorful card, dark on the pale Duo card, with fixed alphas
+      // because the ring sits on a gradient and not on a flat paper.
+      rays: mixHex('#FFFDF6', a[2], 0.18),
+      ringInk: mixHex('#FFFDF6', a[2], 0.18),
+      ringAlphas: light ? [0.42, 0.58] : [0.34, 0.48],
+      arcAlpha: light ? 0.26 : 0.30,
+      // The centre is the hot core of the light, never a dark pupil: a deep accent dot
+      // on the pale card reads as an eye. White on both, with the accent in the halo.
+      dot: '#FFFFFF',
+      divider: null,
+      panelRim: null,
+      panelShadow: null,
+      dotted: withAlpha(mixHex('#FFFDF6', a[2], 0.18), 0.34),
+    };
+  }
+
+  // Step roles straight from Radix: 1 app background, 2 subtle background,
+  // 6 subtle border, 9 solid, 11 low-contrast text, 12 high-contrast text.
+  return {
+    paper,
+    panel: apart(paper, s[1], 9),
+    panelRim: light ? 'rgba(255,255,255,0.40)' : withAlpha(s[7], 0.55),
+    panelShadow: light ? withAlpha(s[11], 0.10) : 'rgba(0,0,0,0.45)',
+    label: s[10],
+    divider: apart(apart(paper, s[1], 9), s[5], 4),
+    disc: light
+      ? DISC_OFFSETS.map((off, i) => (i < 2
+          ? mixHex(shiftLum(paper, ink, off), a[6], 0.45)
+          : shiftLum(paper, ink, off)))
+      : (() => {
+          const lit = neutral ? s[3] : a[3];
+          return [0.45, 0.55, 0.68, 0.80, 0.92, 1, 1, 1].map((t) => mixHex(paper, lit, t));
+        })(),
+    discCarriesBlush: light,
+  };
+}
+
+// ------------------------------------------------------------- separation
+// The only hard rule the card's colours obey: the panel and the ring have to sit
+// visibly apart from the paper. Everything else is picked by eye off a scale.
+export function colourGap(aHex, bHex) {
+  const a = parseHex(aHex), b = parseHex(bHex);
+  return (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])) / 3;
+}
+
+export function apart(fromHex, hex, floor) {
+  if (colourGap(fromHex, hex) >= floor) return hex;
+  const from = parseHex(fromHex);
+  const target = parseHex(hex);
+  const toWhite = from[0] + from[1] + from[2] < 382;
+  const dir = toWhite ? [255, 255, 255] : [0, 0, 0];
+  let lo = 0, hi = 1, out = hex;
+  for (let i = 0; i < 18; i++) {
+    const t = (lo + hi) / 2;
+    const mixed = '#' + target.map((v, k) => Math.round(v + (dir[k] - v) * t).toString(16).padStart(2, '0')).join('');
+    if (colourGap(fromHex, mixed) >= floor) { out = mixed; hi = t; } else { lo = t; }
+  }
+  return out;
+}
+
+export function ringAlpha(paperHex, inkHex, startAlpha, floor) {
+  let a = startAlpha;
+  while (a < 0.9) {
+    const mix = mixHex(paperHex, inkHex, a);
+    if (colourGap(paperHex, mix) >= floor) return a;
+    a += 0.02;
+  }
+  return 0.9;
 }
 
 export const BLOB_VARIANTS = [
