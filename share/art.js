@@ -1503,7 +1503,10 @@ function buildBlocks(ctx, card, d, { pal, markPal, w, t, scale, format, layer, r
             duoMandala(ctx, cx, y + s / 2, s, v.weeks, markPal, s);
           } else mandala(ctx, cx, y + s / 2, s, v.weeks, markPal);
         }
-        else if (v.type === 'ring') progressRing(ctx, cx, y + s / 2, s, v.progress, pal, v.centre, layer, v.bold);
+        else if (v.type === 'ring') progressRing(ctx, cx, y + s / 2, s, v.progress, v.warn
+          // Below the attendance target the ring reads as a warning rather than the accent.
+          ? { ...pal, accent: '#E5484D', accentEnd: '#C62A2F' }
+          : pal, v.centre, layer, v.bold);
         else if (v.type === 'pills') pillBars(ctx, x, y, W, s, v.values, pal);
         else if (v.type === 'line') growthLine(ctx, x, y + 4, W, s - 8, v.values, pal);
         else if (v.type === 'weekday') weekdayBars(ctx, x, y, W, s - 22, v.days, pal);
@@ -1554,4 +1557,4 @@ export function exportCard(card, { scale = 3 } = {}) {
   const ctx = canvas.getContext('2d');
   paintCard(ctx, card, { pixelScale: scale, scale: 1 });
   return canvas;
-                       }
+}
