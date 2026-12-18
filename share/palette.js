@@ -88,7 +88,7 @@ export function accentHex(id) {
   return (row && row[2]) || APP_THEME_ACCENT;
 }
 
-export function paletteFor(style, accent) {
+export function paletteFor(style, accent, opts = {}) {
   const hex = accent || APP_THEME_ACCENT;
   const { s, v } = hexToHsv(hex);
 
@@ -105,22 +105,52 @@ export function paletteFor(style, accent) {
   }
 
   if (style === 'duo') {
-    const s0 = Math.max(0.45, s);
-    const D = adjustColor(hex, { s: Math.min(1, 1.05 * s0), v: 0.3 });
+    // The Message-off Journey card keeps the Duo palette it shipped with.
+    if (!opts.duoReference) {
+      const sl = Math.max(0.45, s);
+      const L = adjustColor(hex, { s: Math.min(1, 1.05 * sl), v: 0.3 });
+      return {
+        base: adjustColor(hex, { s: 0.075, v: 0.975 }), isLight: true, grainOpacity: 0.07,
+        blobs: [
+          withAlpha(adjustColor(hex, { s: 0.55 * sl, v: 0.96 }), 0.55),
+          withAlpha(adjustColor(hex, { s: 0.35 * sl, v: 1 }), 0.7),
+          withAlpha(L, 0.1),
+          whiteA(0.7),
+        ],
+        ink: L, inkSecondary: withAlpha(L, 0.72), inkTertiary: withAlpha(L, 0.5),
+        accent: L, accentEnd: adjustColor(hex, { s: sl, v: 0.62 }),
+        unlit: withAlpha(L, 0.13), panelFill: whiteA(0.42),
+        panelStroke: [whiteA(0.95), withAlpha(L, 0.06), withAlpha(L, 0.12)],
+        storyTop: adjustColor(hex, { s: 0.3 * sl, v: 0.95 }),
+        storyBottom: adjustColor(hex, { s: 0.55 * sl, v: 0.85 }),
+      };
+    }
+    // Measured off the reference Duo card: deep navy ink (#171C4B) on periwinkle
+    // paper. That card sits about 12 degrees bluer than the app accent, so the
+    // whole Duo surface is turned that far round the wheel.
+    const H = adjustColor(hex, { hueShift: -0.035 });
+    const s0 = Math.max(0.45, hexToHsv(H).s);
+    const D = adjustColor(H, { s: 0.74, v: 0.29 });
     return {
-      base: adjustColor(hex, { s: 0.075, v: 0.975 }), isLight: true, grainOpacity: 0.07,
+      base: adjustColor(H, { s: 0.14, v: 0.93 }), isLight: true, grainOpacity: 0.09,
       blobs: [
-        withAlpha(adjustColor(hex, { s: 0.55 * s0, v: 0.96 }), 0.55),
-        withAlpha(adjustColor(hex, { s: 0.35 * s0, v: 1 }), 0.7),
-        withAlpha(D, 0.1),
-        whiteA(0.7),
+        withAlpha(adjustColor(H, { s: 0.09, v: 0.95 }), 0.6),
+        withAlpha(adjustColor(H, { s: 0.12, v: 0.94 }), 0.6),
+        withAlpha(D, 0.07),
+        whiteA(0.3),
       ],
-      ink: D, inkSecondary: withAlpha(D, 0.72), inkTertiary: withAlpha(D, 0.5),
-      accent: D, accentEnd: adjustColor(hex, { s: s0, v: 0.62 }),
-      unlit: withAlpha(D, 0.13), panelFill: whiteA(0.42),
-      panelStroke: [whiteA(0.95), withAlpha(D, 0.06), withAlpha(D, 0.12)],
-      storyTop: adjustColor(hex, { s: 0.3 * s0, v: 0.95 }),
-      storyBottom: adjustColor(hex, { s: 0.55 * s0, v: 0.85 }),
+      markGlow: 'white',
+      ink: D,
+      // The reference sets its secondary text as a desaturated slate rather than
+      // a transparent ink, so these are mixed from the hue at lower saturation.
+      inkSecondary: adjustColor(H, { s: 0.43, v: 0.295 }),
+      inkMuted: adjustColor(H, { s: 0.25, v: 0.48 }),
+      inkTertiary: adjustColor(H, { s: 0.27, v: 0.65 }),
+      accent: D, accentEnd: adjustColor(H, { s: s0, v: 0.62 }),
+      unlit: withAlpha(D, 0.13), panelFill: whiteA(0.45),
+      panelStroke: [whiteA(0.95), withAlpha(D, 0.06), withAlpha(D, 0.14)],
+      storyTop: adjustColor(H, { s: 0.3 * s0, v: 0.95 }),
+      storyBottom: adjustColor(H, { s: 0.55 * s0, v: 0.85 }),
     };
   }
 
