@@ -135,7 +135,10 @@ export function openJourney({ state, subjects, today }) {
     accent: studio.accent === 'custom' ? customHex() : accentHex(studio.accent),
     typeface: 'classic',
     // Mono has no background row: it always uses the gradient tile's surface.
-    background: studio.style === 'mono' ? 'gradient' : (['mesh', 'solid', 'gradient'].indexOf(studio.background) >= 0 ? studio.background : 'gradient'),
+    // Duo has no background row either: it is fixed to the mesh surface.
+    background: studio.style === 'mono' ? 'gradient'
+      : studio.style === 'duo' ? 'mesh'
+      : (['mesh', 'solid', 'gradient'].indexOf(studio.background) >= 0 ? studio.background : 'gradient'),
     data: snapshot(state, subjects, studio, kind),
     icon,
   });
@@ -194,12 +197,12 @@ export function openJourney({ state, subjects, today }) {
           </div>
         </section>
 
-        ${studio.style === 'mono' ? '' : `<section class="nj-group">
+        <section class="nj-group" data-bg-group>
           <h3>Background</h3>
           <div class="nj-tiles nj-styles">
             ${BACKGROUNDS.map(([id, label]) => `<button type="button" data-background="${id}" aria-pressed="${(studio.background || 'gradient') === id}"><span class="nj-swatch" style="background:${bgSwatch(id, paletteFor(studio.style, studio.accent === 'custom' ? customHex() : accentHex(studio.accent)))}"></span><em>${label}</em></button>`).join('')}
           </div>
-        </section>`}
+        </section>
 
         <section class="nj-group">
           <h3>Accent</h3>
@@ -414,6 +417,10 @@ export function openJourney({ state, subjects, today }) {
 
   function refresh({ previews = true, motion = false, colour = false } = {}) {
     $$('[data-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === studio.style)));
+    // Only Colorful chooses a background. Duo is fixed to the mesh surface and Mono to
+    // the gradient, so the row is not shown for either of them.
+    const bgGroup = $('[data-bg-group]');
+    if (bgGroup) bgGroup.hidden = studio.style === 'mono' || studio.style === 'duo';
     $$('[data-background]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.background === (studio.background || 'gradient'))));
     $$('[data-accent]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.accent === studio.accent)));
     $$('[data-trend]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.trend === (studio.cards[studio.kind].trend || 'daily'))));
