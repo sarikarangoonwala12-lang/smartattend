@@ -31,7 +31,10 @@
 .nj-spacer { width: 36px; height: 36px; }
 .nj-close { touch-action: manipulation; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.12); color: #fff; display: grid; place-items: center; cursor: pointer; }
 
-.nj-body { grid-area: 2 / 1 / 4; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+/* The scroll area ends where the action bar starts. The bar itself is untouched -
+   same row, same size, same padding - but no row of controls can slide underneath
+   its pills and have its tap swallowed. */
+.nj-body { grid-area: 2 / 1 / 3; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .nj-stage { position: sticky; top: 0; z-index: 3; padding: 4px 0 10px; background: linear-gradient(var(--nj-bg) 78%, rgba(11, 11, 15, 0)); }
 
 .nj-carousel {
@@ -74,7 +77,7 @@
 
 .nj-scroll {
   min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  padding-bottom: calc(14px + var(--nj-footer-h));
+  padding-bottom: 14px;
 }
 .nj-controls { display: grid; gap: 22px; padding: 6px 16px 4px; min-width: 0; }
 .nj-group, .nj-tiles, .nj-panel, .nj-rows, .nj-range { min-width: 0; }
@@ -124,10 +127,11 @@
 .nj-sizes button[aria-pressed="true"] :is(em, .nj-size-mark) { color: #fff; opacity: 1; }
 @media (max-width: 350px) { .nj-sizes button { gap: 6px; padding: 6px 7px; } .nj-size-slot { width: 20px; } .nj-size-mark { height: 18px; } .nj-size-copy em { font-size: 12px; } .nj-size-copy small { font-size: 10px; } }
 
-.nj-accents { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 3px; }
+/* Seven accents across the full row, so the chosen one is never pushed out of view. */
+.nj-accents { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; width: 100%; }
 .nj-accents::-webkit-scrollbar { display: none; }
 .nj-accents button { touch-action: manipulation; display: grid; justify-items: center; gap: 4px; min-width: 0; background: none; border: 0; padding: 0; color: #fff; cursor: pointer; }
-.nj-accents i { width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent; display: grid; place-items: center; }
+.nj-accents i { width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; display: grid; place-items: center; }
 .nj-accents i::after { content: ""; width: 23px; height: 23px; border-radius: 50%; background: var(--dot); }
 .nj-accents button[aria-pressed="true"] i { border-color: #fff; }
 .nj-accents em { font-style: normal; font-size: 8.5px; text-align: center; line-height: 1.15; color: rgba(255, 255, 255, 0.62); }
