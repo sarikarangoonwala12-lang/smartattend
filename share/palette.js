@@ -411,6 +411,14 @@ export function journeyReference(style, pal, accent) {
           return [0.45, 0.55, 0.68, 0.80, 0.92, 1, 1, 1].map((t) => mixHex(paper, lit, t));
         })(),
     discCarriesBlush: light,
+    // Mono has no white disc: the field sits on the card's own dark surface and the mark
+    // is carried by the rings, the rays and a light dot. Charcoal, grey and white only.
+    discCore: mixHex(paper, s[3], 0.55),
+    dotted: withAlpha(s[10], 0.50),
+    rays: s[10],
+    ringInk: s[10],
+    dot: s[11],
+    blushDot: null,
   };
 }
 
