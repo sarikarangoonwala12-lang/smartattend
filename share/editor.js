@@ -192,14 +192,14 @@ export function openJourney({ state, subjects, today }) {
       <div class="nj-controls">
         <section class="nj-group">
           <h3>Style</h3>
-          <div class="nj-tiles nj-styles nj-bg2">
+          <div class="nj-tiles nj-styles">
             ${STYLES.map(([id, label]) => `<button type="button" data-style="${id}" aria-pressed="${id === studio.style}"><span class="nj-swatch" style="${styleSwatch(id)}"><b>Aa</b></span><em>${label}</em></button>`).join('')}
           </div>
         </section>
 
         <section class="nj-group" data-bg-group>
           <h3>Background</h3>
-          <div class="nj-tiles nj-styles">
+          <div class="nj-tiles nj-styles nj-bg2">
             ${BACKGROUNDS.map(([id, label]) => `<button type="button" data-background="${id}" aria-pressed="${(studio.background || 'gradient') === id}"><span class="nj-swatch" style="background:${bgSwatch(id, paletteFor(studio.style, studio.accent === 'custom' ? customHex() : accentHex(studio.accent)))}"></span><em>${label}</em></button>`).join('')}
           </div>
         </section>
