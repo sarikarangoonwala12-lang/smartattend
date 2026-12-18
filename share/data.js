@@ -348,9 +348,12 @@ export function snapshot(state, subs, studio, kind) {
     .filter(([el, toggle]) => el !== mainMetric && show(toggle) && value[el] != null)
     .slice(0, 4)
     .map(([el]) => ({ label: (Number(value[el]) === 1 && SINGULAR_LABEL[METRIC_TITLES[el]]) || METRIC_TITLES[el], value: value[el] }));
-  // The Subject card's pill reports the classes conducted, not the days attended.
-  if (kind === 'naam' && lifetime.c != null) {
-    stats = [{ label: Number(lifetime.c) === 1 ? 'Class conducted' : 'Classes conducted', value: lifetime.c }];
+  // The Subject card's pill carries two stats: classes attended and classes conducted.
+  if (kind === 'naam') {
+    const cells = [];
+    if (lifetime.a != null) cells.push({ label: Number(lifetime.a) === 1 ? 'Class attended' : 'Classes attended', value: lifetime.a });
+    if (lifetime.c != null) cells.push({ label: Number(lifetime.c) === 1 ? 'Class conducted' : 'Classes conducted', value: lifetime.c });
+    if (cells.length) stats = cells;
   }
 
   const message = show('message') && kind !== 'words' && studio.format !== 'square'
@@ -375,9 +378,7 @@ export function snapshot(state, subs, studio, kind) {
         type: 'ring',
         aspect: 1,
         maxH: 168,
-        // The ring is lit to the percentage the card shows: at 85 the arc is 85% of the
-        // circle and the remaining 15% stays unlit. It follows the number, not the target.
-        progress: subPct != null ? Math.min(1, subPct / 100) : 1,
+        progress: target != null && subPct != null ? Math.min(1, subPct / target) : 1,
         centre: { value: subPct != null ? subPct + '%' : '—' },
       };
     }
