@@ -1,7 +1,7 @@
 // Share Your Journey card kit.
 // Nine templates, three styles, three formats, laid out on a 360-wide canvas and
 // exported at 3x, following the Naam Jap Counter card system.
-import { paletteFor, BLOB_VARIANTS, whiteA } from './palette.js';
+import { paletteFor, adjustColor, BLOB_VARIANTS, whiteA } from './palette.js';
 
 export const FORMATS = {
   story: { w: 360, h: 640, ratio: '9:16', label: 'Story' },
@@ -435,7 +435,7 @@ function chipWidth(ctx, text, maxW, scale) {
   return Math.min(maxW, Math.max(...m.lines.map((l) => measure(ctx, l, m.f))) + m.padX * 2 + m.dot + m.gap);
 }
 
-function statsPanel(ctx, stats, x, y, w, pal, scale, type) {
+function statsPanel(ctx, stats, x, y, w, pal, scale, type, duoRef = false) {
   if (!stats.length) return 0;
   // a single stat sizes to itself instead of stretching across the whole card
   if (stats.length === 1) {
@@ -443,26 +443,76 @@ function statsPanel(ctx, stats, x, y, w, pal, scale, type) {
     x = x + (w - ww) / 2;
     w = ww;
   }
-  const shrink = stats.length > 3 ? 0.85 : 1;
+  // The reference panel keeps its four cells at full size with no rules between them
+  // and a little more air inside, so the Duo Journey card drops the shrink and the rules.
+  const shrink = stats.length > 3 && !duoRef ? 0.85 : 1;
   const s = scale * shrink;
-  const padV = 12 * s, padH = 4 * s;
-  const valueSize = (type.statValue - 2) * s;
-  const labelSize = 10.5 * s;
-  const vf = font(valueSize, SERIF, 400);
-  const lf = font(labelSize, SANS, 500);
+  const padV = (duoRef ? 14.8 : 12) * s, padH = 4 * s;
+  const valueSize = (type.statValue - (duoRef ? 1 : 2)) * s;
+  const labelTrack = duoRef ? -0.35 : 0;
+  let labelSize = (duoRef ? 10.2 : 10.5) * s;
   const inner = w - padH * 2;
   const cellW = inner / stats.length;
-  const labelLines = stats.map((st) => wrap(ctx, st.label, cellW - 6 * s, lf, 0, 2));
-  const labelH = Math.max(...labelLines.map((l) => l.length)) * 13.5 * s;
-  const h = padV * 2 + valueSize * 1.02 + 3 * s + labelH;
-  glassPanel(ctx, x, y, w, h, pal, 20 * s);
+  const room = cellW - (duoRef ? 1 : 6) * s;
+  // The reference keeps every label on one line; shrink the shared size just enough
+  // for the longest one rather than letting a cell wrap to two.
+  if (duoRef) {
+    const widest = Math.max(...stats.map((st) => measure(ctx, st.label, font(labelSize, SANS, 500)) + labelTrack * (st.label.length - 1)));
+    if (widest > room) labelSize *= room / widest;
+  }
+  const vf = font(valueSize, SERIF, 400);
+  const lf = font(labelSize, SANS, 500);
+  const labelLines = stats.map((st) => wrap(ctx, st.label, room - labelTrack * (st.label.length - 1), lf, 0, 2));
+  // Measured off the reference: a clear band of air between the number and its label,
+  // and a line box only as tall as the label itself.
+  const gap = (duoRef ? 5.4 : 3) * s;
+  const labelH = Math.max(...labelLines.map((l) => l.length)) * (duoRef ? 9.2 : 13.5) * s;
+  const h = padV * 2 + valueSize * 1.02 + gap + labelH;
+  if (duoRef) {
+    // The reference panel sits raised on the card: a soft shadow all round, a touch
+    // heavier below, and a hair of white rim just inside its edge. Measured off his
+    // card: the paper reads 237, the row under the panel 233, the rim 247, the fill 245.
+    ctx.save();
+    ctx.shadowColor = 'rgba(23,28,75,0.10)';
+    ctx.shadowBlur = 2.2 * s;
+    ctx.shadowOffsetY = 0.25 * s;
+    rr(ctx, x, y, w, h, 18 * s);
+    ctx.fillStyle = '#F0F3FC';
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,0.40)';
+    ctx.lineWidth = 1 * s;
+    rr(ctx, x + 0.5 * s, y + 0.5 * s, w - 1 * s, h - 1 * s, 17.5 * s);
+    ctx.stroke();
+  } else {
+    glassPanel(ctx, x, y, w, h, pal, 20 * s);
+  }
+  if (duoRef) {
+    // The reference does rule between its cells, just very faintly: a 1px line about
+    // 10 lum under the panel fill, inset 13 from the panel top and 15 from the bottom,
+    // easing in and out at each end. Measured off his card row by row.
+    const top = y + 14.2 * s, bot = y + h - 16.6 * s;
+    for (let i = 1; i < stats.length; i++) {
+      // Snap to the nearest half device pixel so the rule stays a crisp single pixel
+      // at preview scale instead of splitting across two.
+      const lx = (Math.round((x + padH + cellW * i) * s - 0.5) + 0.5) / s;
+      const lg = ctx.createLinearGradient(0, top, 0, bot);
+      lg.addColorStop(0, 'rgba(230,232,241,0)');
+      lg.addColorStop(.20, 'rgba(230,232,241,1)');
+      lg.addColorStop(.90, 'rgba(230,232,241,1)');
+      lg.addColorStop(1, 'rgba(230,232,241,0)');
+      ctx.strokeStyle = lg;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(lx, top); ctx.lineTo(lx, bot); ctx.stroke();
+    }
+  }
   stats.forEach((st, i) => {
     const cx = x + padH + cellW * (i + 0.5);
     drawText(ctx, String(st.value), cx, y + padV + valueSize * 0.92, { f: vf, color: pal.ink, align: 'center' });
     labelLines[i].forEach((line, li) => {
-      drawText(ctx, line, cx, y + padV + valueSize * 1.02 + 3 * s + labelSize * (li + 0.95), { f: lf, color: pal.inkSecondary, align: 'center' });
+      drawText(ctx, line, cx, y + padV + valueSize * 1.02 + gap + labelSize * (li + 0.95), { f: lf, color: duoRef ? '#5C5E72' : (pal.inkMuted || pal.inkSecondary), align: 'center', track: labelTrack });
     });
-    if (i) {
+    if (i && !duoRef) {
       ctx.strokeStyle = withAlphaHex(pal.ink, 0.12);
       ctx.lineWidth = 0.6;
       ctx.beginPath();
@@ -504,23 +554,29 @@ function appMark(ctx, x, y, size) {
   ctx.restore();
 }
 
-function footer(ctx, x, y, w, pal, copy, icon) {
-  const g = ctx.createLinearGradient(x, 0, x + w, 0);
-  g.addColorStop(0, withAlphaHex(pal.ink, 0.22));
-  g.addColorStop(1, withAlphaHex(pal.ink, 0.04));
-  ctx.strokeStyle = g;
-  ctx.lineWidth = 0.6;
-  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.stroke();
+function footer(ctx, x, y, w, pal, copy, icon, duoRef = false) {
+  // The reference has nothing between the panel and the credit row, so the Duo card
+  // drops the hairline the other cards use.
+  if (!duoRef) {
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, withAlphaHex(pal.ink, 0.22));
+    g.addColorStop(1, withAlphaHex(pal.ink, 0.04));
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.stroke();
+  }
 
   const top = y + 12;
-  const size = 30;
+  const size = duoRef ? 29 : 30;
   appMark(ctx, x, top, size);
   const tx = x + size + 11;
-  const fSmall = font(9.6, SANS, 500);
-  const fBig = font(13, SANS, 600);
-  const gap = 3.4;
+  const smallSize = duoRef ? 11.8 : 9.6;
+  const bigSize = duoRef ? 14 : 13;
+  const fSmall = font(smallSize, SANS, 500);
+  const fBig = font(bigSize, SANS, 600);
+  const gap = duoRef ? 2.4 : 3.4;
   const lines = copy || [];
-  const heights = lines.map((parts) => (parts.some((p) => p.bold) ? 13 : 9.6));
+  const heights = lines.map((parts) => (parts.some((p) => p.bold) ? bigSize : smallSize));
   const blockH = heights.reduce((a, b) => a + b, 0) + gap * Math.max(0, lines.length - 1);
   let cy = top + (size - blockH) / 2;
   lines.forEach((parts, i) => {
@@ -528,7 +584,7 @@ function footer(ctx, x, y, w, pal, copy, icon) {
     let cx = tx;
     for (const part of parts) {
       const f = part.bold ? fBig : fSmall;
-      drawText(ctx, part.text, cx, cy + lh / 2, { f, color: part.bold ? pal.ink : pal.inkSecondary, baseline: 'middle' });
+      drawText(ctx, part.text, cx, cy + lh / 2, { f, color: part.bold ? pal.ink : (duoRef ? withAlphaHex(pal.ink, .79) : (pal.inkMuted || pal.inkSecondary)), baseline: 'middle' });
       cx += measure(ctx, part.text, f);
     }
     cy += lh + gap;
@@ -578,6 +634,95 @@ function mandala(ctx, cx, cy, side, weeks, pal) {
   ctx.fillStyle = cssColor(pal.accent);
   ctx.fill();
   ctx.restore();
+}
+
+// Compress the same chronological weekly window, without dropping any week.
+// A band's mean, not its total, avoids favoring a band merely for containing more weeks.
+export function duoMarkBands(weeks) {
+  const count = Math.min(7, weeks.length);
+  return Array.from({ length: count }, (_, i) => {
+    const slice = weeks.slice(Math.floor(i * weeks.length / count), Math.floor((i + 1) * weeks.length / count));
+    return { average: slice.reduce((sum, week) => sum + week.value, 0) / slice.length, weeks: slice.length };
+  });
+}
+
+function duoMandala(ctx, cx, cy, side, weeks, pal, strokeSide = side, opts = {}) {
+  const r = side / 2;
+  const ringRadius = r * .33;
+  const ink = pal.accent; // Dark version of the selected Duo hue, not white on a light card.
+  const dot = pal.accentEnd;
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, .34 * r);
+  if (opts.whiteGlow) {
+    // The reference keeps a white field inside the ring: white-grey near the ring,
+    // shading back through a violet cast toward the dot. These stops are sampled
+    // off his card at 0, .10, .20, .40, .60, .80 and .95 of the ring radius, and
+    // the last one settles into the card paper so there is no edge.
+    const disc = ctx.createRadialGradient(cx, cy, 0, cx, cy, ringRadius);
+    disc.addColorStop(0, '#C0C2DB');
+    disc.addColorStop(.10, '#C5C7DE');
+    disc.addColorStop(.20, '#D8D8E4');
+    disc.addColorStop(.40, '#E1E1EC');
+    disc.addColorStop(.60, '#E7E7F1');
+    disc.addColorStop(.80, '#EDEDF8');
+    disc.addColorStop(.95, '#E8E8F9');
+    disc.addColorStop(1, '#E6E7FB');
+    ctx.fillStyle = disc;
+    ctx.beginPath(); ctx.arc(cx, cy, ringRadius, 0, Math.PI * 2); ctx.fill();
+  } else {
+    glow.addColorStop(0, withAlphaHex(dot, .28));
+    glow.addColorStop(.45, withAlphaHex(dot, .065));
+    glow.addColorStop(1, withAlphaHex(dot, 0));
+  }
+  if (!opts.whiteGlow) { ctx.fillStyle = glow; ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r); }
+  for (const [radius, opacity] of [[.30, .04], [.33, .07]]) {
+    ctx.strokeStyle = withAlphaHex(ink, opacity); ctx.lineWidth = Math.max(.45, r * .008);
+    ctx.beginPath(); ctx.arc(cx, cy, r * radius, 0, Math.PI * 2); ctx.stroke();
+  }
+  // A spaced, dotted arc, not another solid ring.
+  const arc = r * .355;
+  ctx.fillStyle = withAlphaHex(ink, .13);
+  for (let i = 0; i < 66; i++) {
+    const a = (-112 + i * (360 / 66)) * Math.PI / 180;
+    ctx.beginPath(); ctx.arc(cx + Math.cos(a) * arc, cy + Math.sin(a) * arc, Math.max(.34, .0042 * r), 0, Math.PI * 2); ctx.fill();
+  }
+  // Length ratios measured from visible endpoints against the reference's
+  // outer solid ring (~46px). Attendance continues to set each ray's opacity.
+  const shapes = [
+    [-98, 32 / 46, .96], [-124, 31 / 46, .91], [-151, 33 / 46, .86], [-178, 6 / 46, .29],
+    [-193, 7 / 46, .34], [-225, 16 / 46, .58], [-232, 23 / 46, .72],
+  ];
+  const bands = duoMarkBands(weeks);
+  const peak = Math.max(1, ...bands.map(b => b.average));
+  bands.forEach(({ average }, i) => {
+    const [deg, ratio, prominence] = shapes[i];
+    const amount = Math.sqrt(average / peak);
+    const a = deg * Math.PI / 180, x = Math.cos(a), y = Math.sin(a);
+    const from = r * .352, to = from + ringRadius * ratio;
+    // Reference ink runs 0.53-0.98 alpha: a high floor keeps a quiet week's ray
+    // dark instead of washing it out, attendance still shades the top of the range.
+    const alpha = .52 + .46 * prominence * amount;
+    ctx.strokeStyle = withAlphaHex(ink, alpha);
+    // 0.039 of the ring radius, measured off the reference's ray stroke.
+    ctx.lineWidth = ringRadius * .039;
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    ctx.moveTo(cx + x * from, cy + y * from);
+    ctx.lineTo(cx + x * to, cy + y * to);
+    ctx.stroke();
+  });
+  if (opts.blush && !opts.whiteGlow) {
+    // The reference dot carries a soft violet blush out into the field around it.
+    const blushR = .16 * r;
+    const blush = ctx.createRadialGradient(cx, cy, 0, cx, cy, blushR);
+    blush.addColorStop(0, withAlphaHex(dot, .24));
+    blush.addColorStop(.5, withAlphaHex(dot, .10));
+    blush.addColorStop(1, withAlphaHex(dot, 0));
+    ctx.fillStyle = blush;
+    ctx.beginPath(); ctx.arc(cx, cy, blushR, 0, Math.PI * 2); ctx.fill();
+  }
+  // One solid dot, like the reference's: no white pinhole in the middle.
+  ctx.fillStyle = cssColor(dot);
+  ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI * 2); ctx.fill();
 }
 
 function progressRing(ctx, cx, cy, size, progress, pal, centre, layer, bold) {
@@ -702,6 +847,86 @@ function monthStrands(ctx, x, y, w, h, months, pal) {
   });
 }
 
+// Surface studies for Duo Journey. Layout, content and mark drawing reuse the
+// existing renderer. Coordinates below only drive the background lighting.
+function duoSurfaceFor(card, original) {
+  const accent = card.accent || '#6C5CE7';
+  if (card.duoSurface === 1) return {
+    colors: ['#F8F8F5', '#D9DADB', '#9DA3A9'], light: [.42, .34], grain: .13,
+    panelFill: '#FFFDFD55', panelStroke: ['#FFFFFFDC', '#51596125', '#51596155'],
+    ink: '#22262B', inkSecondary: '#343B43', inkMuted: '#5A626B', inkTertiary: '#424B54', edge: '#4C555B57',
+  };
+  if (card.duoSurface === 2) return {
+    colors: ['#FFF8F0', mixBadge('#EDEAF9', accent, .27), mixBadge('#D4CEE7', accent, .36)], light: [.19, .27], grain: .055,
+    panelFill: '#FFFFFF64', panelStroke: ['#FFFFFFEF', '#4C3F6022', '#4C3F604B'],
+    ink: original.ink, inkSecondary: '#4E4057', inkTertiary: '#52465F', edge: '#6253704D',
+  };
+  if (card.duoSurface === 3) return {
+    colors: ['#EDF4F7', '#B8CFDA', '#738F9F'], light: [.64, .38], grain: .10,
+    panelFill: '#2037431F', panelStroke: ['#EFFCFFD0', '#25465535', '#2546556E'],
+    ink: '#172D37', inkSecondary: '#203943', inkMuted: '#3D5866', inkTertiary: '#263E4A', edge: '#1B37457D',
+  };
+  // Default Duo paper, measured off the reference card: a periwinkle field that is
+  // lightest just above the middle and deepens towards the edges and the top.
+  const hue = original.ink;
+  return {
+    colors: [
+      adjustColor(hue, { s: 0.045, v: 0.95 }),
+      adjustColor(hue, { s: 0.115, v: 0.932 }),
+      adjustColor(hue, { s: 0.17, v: 0.918 }),
+    ],
+    light: [.45, .42], radius: .60, grain: .09, vignette: .035,
+    core: [.45, .45, .29, .31, .82],
+    edge: withAlphaHex(hue, 0.10),
+  };
+}
+
+function paintDuoCore(ctx, w, h, color, alpha, box) {
+  const [cx0, cy0, rx, ry] = box;
+  ctx.save();
+  ctx.translate(w * cx0, h * cy0);
+  ctx.scale(w * rx, h * ry);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  g.addColorStop(0, withAlphaHex(color, alpha));
+  g.addColorStop(.62, withAlphaHex(color, alpha * .55));
+  g.addColorStop(1, withAlphaHex(color, 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
+}
+
+function paintDuoSurface(ctx, w, h, surface, mode, pal) {
+  if (mode === 'solid') {
+    ctx.fillStyle = surface.colors[1];
+  } else if (mode === 'mesh') {
+    backdrop(ctx, w, h, { ...pal, base: surface.colors[1], grainOpacity: surface.grain }, 0, mode);
+  } else {
+    const [x,y] = surface.light;
+    const g = ctx.createRadialGradient(w*x, h*y, w*(surface.inner || .07), w*.52, h*.49, h*(surface.radius || .72));
+    g.addColorStop(0, surface.colors[0]); g.addColorStop(.57, surface.colors[1]); g.addColorStop(1, surface.colors[2]);
+    ctx.fillStyle = g;
+  }
+  if (mode !== 'mesh') ctx.fillRect(0, 0, w, h);
+  // A soft white core behind the mark and the hero number, like the reference card.
+  if (mode !== 'mesh' && surface.core) paintDuoCore(ctx, w, h, surface.colors[0], surface.core[4], surface.core);
+  if (mode !== 'mesh' && surface.vignette) {
+    const long = Math.max(w, h);
+    const vg = ctx.createRadialGradient(w * .44, h * .40, long * .20, w * .5, h * .5, long * .80);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,' + surface.vignette + ')');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, w, h);
+  }
+  if (mode !== 'mesh' && surface.grain) {
+    ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = surface.grain;
+    const tile = noiseTile();
+    for (let y=0; y<h; y+=128) for (let x=0; x<w; x+=128) ctx.drawImage(tile,x,y,128,128);
+    ctx.restore();
+  }
+  ctx.strokeStyle = cssColor(surface.edge); ctx.lineWidth = .65;
+  rr(ctx, .5, .5, w-1, h-1, 22); ctx.stroke();
+}
+
 // ---------------------------------------------------------------- card
 
 export function paintCard(ctx, card, opts = {}) {
@@ -709,7 +934,15 @@ export function paintCard(ctx, card, opts = {}) {
   const { w, h } = FORMATS[format];
   const m = MARGINS[format];
   const t = TYPE[format];
-  const pal = paletteFor(card.style, card.accent);
+  const duoJourney = card.kind === 'journey' && card.style === 'duo' && format === 'story';
+  const duoHasMessage = !!(card.data && card.data.message);
+  // Only the Duo Journey card carries the reference colours, and only with a message
+  // on. Every other card, style and format keeps the palette it shipped with.
+  const duoReference = duoJourney && duoHasMessage;
+  const duoLegacy = duoJourney && !duoHasMessage;
+  const markPal = paletteFor(card.style, card.accent, { duoReference });
+  const surface = duoReference ? duoSurfaceFor(card, markPal) : null;
+  const pal = surface ? { ...markPal, ...surface } : markPal;
   const typeface = TYPEFACES[card.typeface] || TYPEFACES.classic;
   SERIF = typeface.serif;
   SANS = typeface.sans;
@@ -724,7 +957,15 @@ export function paintCard(ctx, card, opts = {}) {
   ctx.save();
   ctx.scale(px, px);
   ctx.clearRect(0, 0, w, h);
-  if (shell) backdrop(ctx, w, h, pal, KIND_BLOBS[card.kind] != null ? KIND_BLOBS[card.kind] : 0, card.background);
+  // The reference paper is one flat periwinkle, #E6E7FB everywhere, with no gradient,
+  // halo or vignette. The Duo Journey card copies that paper exactly.
+  const duoFlat = duoJourney && (!card.background || card.background === 'gradient');
+  if (shell && duoFlat) {
+    ctx.fillStyle = '#E6E7FB';
+    ctx.fillRect(0, 0, w, h);
+  } else if (shell && surface) paintDuoSurface(ctx, w, h, surface, card.background, pal);
+  else if (shell) backdrop(ctx, w, h, pal, KIND_BLOBS[card.kind] != null ? KIND_BLOBS[card.kind] : 0, card.background);
+  if (shell && duoLegacy && !duoFlat) paintDuoCore(ctx, w, h, '#FFFFFF', 0.6, [.45, .45, .29, .31]);
 
   const left = m.lead, right = w - m.trail, cw = right - left;
   const d = card.data || {};
@@ -744,8 +985,8 @@ export function paintCard(ctx, card, opts = {}) {
   }
   const eyeLines = wrap(ctx, eyeText, eyeMax, eyeFont, 1.8, 2);
   if (shell) {
-    drawText(ctx, eyeLines[0] || '', left, y + 10, { f: eyeFont, color: pal.inkSecondary, track: 1.8 });
-    if (eyeLines.length > 1) drawText(ctx, eyeLines[1], left, y + 10 + 13, { f: eyeFont, color: pal.inkSecondary, track: 1.8 });
+    drawText(ctx, eyeLines[0] || '', left, y + 10, { f: eyeFont, color: pal.inkMuted || pal.inkSecondary, track: 1.8 });
+    if (eyeLines.length > 1) drawText(ctx, eyeLines[1], left, y + 10 + 13, { f: eyeFont, color: pal.inkMuted || pal.inkSecondary, track: 1.8 });
     if (d.date) drawText(ctx, d.date.toUpperCase(), right, y + 10, { f: dateF, color: pal.inkTertiary, align: 'right', track: 1.2 });
   }
   y += 14 * Math.max(1, eyeLines.length);
@@ -758,13 +999,13 @@ export function paintCard(ctx, card, opts = {}) {
 
   // footer is measured from the bottom
   const footerCopy = d.footer || [];
-  const footerH = 12 + 30;
+  const footerH = 12 + (duoJourney ? 29 : 30);
   const bodyTop = y + t.gap;
   const bodyBottom = h - m.bottom - footerH - t.gap;
   const avail = bodyBottom - bodyTop;
 
   if (layer === 'shell') {
-    footer(ctx, left, h - m.bottom - footerH, cw, pal, footerCopy, card.icon || null);
+    footer(ctx, left, h - m.bottom - footerH, cw, pal, footerCopy, card.icon || null, duoJourney);
     ctx.restore();
     return;
   }
@@ -772,7 +1013,7 @@ export function paintCard(ctx, card, opts = {}) {
   const centred = format === 'story' || card.kind === 'milestone' || card.kind === 'words' || card.kind === 'day' || card.kind === 'naam' || card.kind === 'recap';
   const row = !centred;
 
-  const blocks = buildBlocks(ctx, card, d, { pal, w: cw, t, scale, format, layer, recordVisual, avail });
+  const blocks = buildBlocks(ctx, card, d, { pal, markPal, w: cw, t, scale, format, layer, recordVisual, avail });
   // at 1:1 the naam card drops the ring and keeps its stat panel
   if (card.kind === 'naam' && format === 'square') blocks.visual = null;
 
@@ -856,7 +1097,7 @@ export function paintCard(ctx, card, opts = {}) {
     }
     if (content && blocks.stats) {
       ry += t.gap;
-      statsPanel(ctx, d.stats, left, ry, cw, pal, scale, t);
+      statsPanel(ctx, d.stats, left, ry, cw, pal, scale, t, duoJourney);
     }
   } else {
     // centred stack with a simple drop-and-shrink composer
@@ -897,20 +1138,33 @@ export function paintCard(ctx, card, opts = {}) {
     const blockGap = gap + extra;
     const filled = used + extra * Math.max(0, list.length - 1);
     let cy = bodyTop + Math.max(0, (avail - filled) / 2);
+    let markOffset = 0;
+    if (card.kind === 'journey' && card.style === 'duo' && format === 'story') {
+      // Reorder only after sizing, so the chip, stats, and total stack height stay anchored.
+      const heroIndex = list.findIndex(b => b.draw === blocks.hero?.draw);
+      const markIndex = list.findIndex(b => b.visual && b.type === 'mandala');
+      if (heroIndex >= 0 && markIndex > heroIndex) {
+        const [mark] = list.splice(markIndex, 1);
+        markOffset = mark.h * .065; // Balance the extra height of the rays above the center.
+        list.splice(heroIndex, 0, mark);
+      }
+    }
     list.forEach((b, i) => {
-      if (content || b.visual) b.draw(left, cy, cw, b.h);
+      const off = b.visual ? markOffset : 0;
+      if (content || b.visual) b.draw(left, cy + off, cw, b.h, blockGap + off);
       cy += b.h + (i < list.length - 1 ? blockGap : 0);
     });
   }
 
-  if (shell) footer(ctx, left, h - m.bottom - footerH, cw, pal, footerCopy, card.icon || null);
+  if (shell) footer(ctx, left, h - m.bottom - footerH, cw, pal, footerCopy, card.icon || null, duoJourney);
   ctx.restore();
   return visualBounds;
 }
 
-function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisual, avail }) {
+function buildBlocks(ctx, card, d, { pal, markPal, w, t, scale, format, layer, recordVisual, avail }) {
   const out = {};
   const kind = card.kind;
+  const duoMessageOff = kind === 'journey' && card.style === 'duo' && format === 'story' && !d.message;
 
   if (d.chip) {
     const chipMax = w * 0.72;
@@ -1033,12 +1287,14 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
       },
     };
   } else if (d.hero && d.hero.value) {
-    const size = (d.hero.giant ? t.giant : t.hero) * scale;
+    const size = (duoMessageOff ? 69 : d.hero.giant ? t.giant : t.hero) * scale;
     const weight = d.hero.weight || 300;
     const fit = fitNumber(ctx, d.hero.value, size, w, SERIF, weight);
-    const capF = font(13 * scale, SANS, 400);
+    const capSize = duoMessageOff ? 15 : 13;
+    const capLead = duoMessageOff ? 19 : 17;
+    const capF = font(capSize * scale, SANS, 400);
     const capLines = wrap(ctx, d.hero.caption || '', w, capF, 0, 4);
-    const h = fit.size * 1.02 + (capLines.length ? 4 + capLines.length * 17 * scale : 0);
+    const h = fit.size * 1.02 + (capLines.length ? 4 + capLines.length * capLead * scale : 0);
     out.hero = {
       h,
       draw: (x, y) => {
@@ -1056,7 +1312,7 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
           drawText(ctx, d.hero.value, x + w / 2, y + fit.size * 0.82, { f: fit.font, color: pal.ink, align: 'center' });
         }
         capLines.forEach((line, i) => {
-          drawText(ctx, line, x + w / 2, y + fit.size * 1.02 + 4 + 12 * scale + i * 17 * scale, { f: capF, color: pal.inkSecondary, align: 'center' });
+          drawText(ctx, line, x + w / 2, y + fit.size * 1.02 + 4 + (capSize - 1) * scale + i * capLead * scale, { f: capF, color: pal.inkSecondary, align: 'center' });
         });
       },
     };
@@ -1072,14 +1328,28 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
     out.visual = {
       h: size,
       type: v.type,
-      draw: (x, y, ww, hh) => {
+      draw: (x, y, ww, hh, clearAbove) => {
         const W = ww || w;
         const s = fitVisual(W, hh);
         const cx = x + W / 2;
         if (layer === 'content' && v.type !== 'ring' && v.type !== 'mandala') return;
         if (layer === 'visual' && v.type === 'mandala') return;
         if (layer === 'visual') recordVisual(v.type === 'ring' ? cx - s / 2 : x, y, v.type === 'ring' ? s : W, s);
-        if (v.type === 'mandala') mandala(ctx, cx, y + s / 2, s, v.weeks, pal);
+        if (v.type === 'mandala') {
+          if (card.kind === 'journey' && card.style === 'duo' && format === 'story') {
+            // 64px ring radius, shrunk when the layout leaves less room: the longest ray
+            // must keep clear daylight above the block, never touch the chip or the edge.
+            const day = 6;
+            const maxRing = ((s / 2) + (clearAbove || 0) - day) / 1.853;
+            const fitRing = Math.min(70, Math.max(26, maxRing));
+            // Message on sits a touch smaller than the fit, so the mark reads lighter
+            // beside the message; the fit already keeps every ray clear of the chip.
+            const ring = card.data && card.data.message ? fitRing * .9 : fitRing;
+            duoMandala(ctx, cx, y + s / 2, ring * 2 / .33, v.weeks, markPal, s * ring / 70, { whiteGlow: true, blush: true });
+          } else if (card.kind === 'journey' && card.style === 'duo') {
+            duoMandala(ctx, cx, y + s / 2, s, v.weeks, markPal, s);
+          } else mandala(ctx, cx, y + s / 2, s, v.weeks, markPal);
+        }
         else if (v.type === 'ring') progressRing(ctx, cx, y + s / 2, s, v.progress, pal, v.centre, layer, v.bold);
         else if (v.type === 'pills') pillBars(ctx, x, y, W, s, v.values, pal);
         else if (v.type === 'line') growthLine(ctx, x, y + 4, W, s - 8, v.values, pal);
@@ -1116,7 +1386,8 @@ function buildBlocks(ctx, card, d, { pal, w, t, scale, format, layer, recordVisu
     const lf = font(10.5 * s, SANS, 500);
     const labelH = Math.max(...d.stats.map((st) => wrap(ctx, st.label, cellW - 6 * s, lf, 0, 2).length)) * 13.5 * s;
     const h = 24 * s + (t.statValue - 2) * s * 1.02 + 3 * s + labelH;
-    out.stats = { h, draw: (x, y) => statsPanel(ctx, d.stats, x, y, w, pal, scale, t) };
+    const duoStats = card.kind === 'journey' && card.style === 'duo' && format === 'story';
+    out.stats = { h, draw: (x, y) => statsPanel(ctx, d.stats, x, y, w, pal, scale, t, duoStats) };
   }
 
   return out;
