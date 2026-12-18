@@ -146,6 +146,7 @@ export function newStudio(today) {
     metrics: {},
     chart: 'daily',
     quote: 0,
+    subject: '',
     cards: Object.fromEntries(KINDS.map(([id]) => [id, { until: today, range: '28', start: addDays(today, -27), trend: 'daily' }])),
   };
 }
@@ -273,11 +274,18 @@ export function snapshot(state, subs, studio, kind) {
   const subjectRows = [...bySubject.entries()]
     .map(([id, list]) => {
       const t = tally(list.filter((r) => r.date >= start));
-      return { id, a: t.attended, c: t.conducted };
+      return { id, a: t.attended, c: t.conducted, p: t.conducted ? Math.round((t.attended / t.conducted) * 100) : 0 };
     })
     .filter((s) => s.c)
     .sort((a, b) => b.a - a.a);
-  const topSubject = (state.subjects.find((s) => s.id === subjectRows[0]?.id) || {}).name || '';
+  const subjectName = (id) => (state.subjects.find((s) => s.id === id) || {}).name || '';
+  const topSubject = subjectName(subjectRows[0]?.id);
+  // The subject picker ranks every subject by attendance percentage, highest first, and
+  // the Subject card follows the pick. With no pick the highest percentage leads.
+  const subjectChoices = [...subjectRows]
+    .sort((a, b) => b.p - a.p || b.a - a.a)
+    .map((s) => ({ id: s.id, name: subjectName(s.id), p: s.p, a: s.a, c: s.c }));
+  const pickedSubject = subjectChoices.find((s) => s.id === studio.subject) || subjectChoices[0] || null;
 
   const chartSeries = (() => {
     let ra = 0, rc = 0;
@@ -372,8 +380,8 @@ export function snapshot(state, subs, studio, kind) {
     }
     if (kind === 'practice') return { type: 'pills', aspect: 5.5, maxH: 58, values: practice.map((d) => (d.c ? d.a / Math.max(1, d.c) : 0)) };
     if (kind === 'naam') {
-      const sub = subjectRows[0];
-      const subPct = sub && sub.c ? Math.round((sub.a / sub.c) * 100) : null;
+      const sub = pickedSubject;
+      const subPct = sub ? sub.p : null;
       return {
         type: 'ring',
         aspect: 1,
@@ -411,11 +419,15 @@ export function snapshot(state, subs, studio, kind) {
     visual,
     message: message ? { headline: message[0], subline: message[1] } : null,
     stats,
+    subjects: subjectChoices,
+    subject: pickedSubject ? pickedSubject.id : '',
     // the naam card prints the subject large as its tablet, so the chip would repeat it
-    chip: show('chip') && topSubject && kind !== 'recap' && !(kind === 'naam' && !studio.metrics.naam) ? topSubject : null,
-    tablet: kind === 'recap' ? (semName ? semName + (yearLabel ? ' · ' + yearLabel : '') : null) : (studio.metrics.naam && kind === 'naam' ? null : topSubject),
+    chip: show('chip') && topSubject && kind !== 'recap' && !(kind === 'naam' && !studio.metrics.naam) ? (kind === 'naam' ? (pickedSubject?.name || topSubject) : topSubject) : null,
+    tablet: kind === 'recap' ? (semName ? semName + (yearLabel ? ' · ' + yearLabel : '') : null) : (studio.metrics.naam && kind === 'naam' ? null : (kind === 'naam' ? (pickedSubject?.name || topSubject) : topSubject)),
     quote: kind === 'words' && !studio.metrics.words ? { text: QUOTES[studio.quote % QUOTES.length] } : null,
-    figure: kind === 'naam' && show('daysChanted') && lifetime.a ? { value: fmt(lifetime.a), caption: `${lifetime.a === 1 ? 'class' : 'classes'} attended` } : null,
+    // The Subject card's pill carries the attended and conducted counts, so the line under
+    // the subject name would only repeat it.
+    figure: kind !== 'naam' && show('daysChanted') && lifetime.a ? { value: fmt(lifetime.a), caption: `${lifetime.a === 1 ? 'class' : 'classes'} attended` } : null,
     footer: [[{ text: 'Tracked with' }], [{ text: 'SmartAttend', bold: true }]],
     badgeOptions: (() => { const all = badgeOptions({ lifetime, bestRun, target }); return all; })(),
     badges: (() => {
