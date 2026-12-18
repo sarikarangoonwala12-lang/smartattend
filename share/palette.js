@@ -329,10 +329,16 @@ export function journeyReference(style, pal, accent) {
     // Colorful takes the stops sampled off the recording for this accent's family;
     // Duo keeps its own cream-to-accent surface.
     const family = GRADIENT_FAMILY[hue] || 'amber';
+    // The sampled stops carry the recording's own drift: the lower ones slide toward a
+    // blue-grey that belongs to the video's light, not to the accent. Each stop below the
+    // top two is pulled back to the hue of the first, so the card deepens in its own
+    // colour instead of turning grey-blue at the bottom.
+    const raw = VIDEO_GRADIENT[family];
+    const hueBase = raw[0];
     const surface = light
       // Duo: cream at the top into the accent held at low saturation. Two hues only.
       ? [a[1], a[3], a[4]]
-      : VIDEO_GRADIENT[family];
+      : raw.map((c, i) => (i < 2 ? c : mixHex(c, hueBase, 0.75)));
     const text = light ? a[11] : '#FFFFFF';
     const soft = light ? withAlpha(a[11], 0.70) : 'rgba(255,255,255,0.86)';
     return {
