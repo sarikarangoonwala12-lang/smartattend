@@ -134,7 +134,8 @@ export function openJourney({ state, subjects, today }) {
     duoSurface,
     accent: studio.accent === 'custom' ? customHex() : accentHex(studio.accent),
     typeface: 'classic',
-    background: ['mesh', 'solid', 'gradient'].indexOf(studio.background) >= 0 ? studio.background : 'gradient',
+    // Mono has no background row: it always uses the gradient tile's surface.
+    background: studio.style === 'mono' ? 'gradient' : (['mesh', 'solid', 'gradient'].indexOf(studio.background) >= 0 ? studio.background : 'gradient'),
     data: snapshot(state, subjects, studio, kind),
     icon,
   });
@@ -193,12 +194,12 @@ export function openJourney({ state, subjects, today }) {
           </div>
         </section>
 
-        <section class="nj-group">
+        ${studio.style === 'mono' ? '' : `<section class="nj-group">
           <h3>Background</h3>
           <div class="nj-tiles nj-styles">
             ${BACKGROUNDS.map(([id, label]) => `<button type="button" data-background="${id}" aria-pressed="${(studio.background || 'gradient') === id}"><span class="nj-swatch" style="background:${bgSwatch(id, paletteFor(studio.style, studio.accent === 'custom' ? customHex() : accentHex(studio.accent)))}"></span><em>${label}</em></button>`).join('')}
           </div>
-        </section>
+        </section>`}
 
         <section class="nj-group">
           <h3>Accent</h3>
