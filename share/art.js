@@ -1175,7 +1175,9 @@ export function paintCard(ctx, card, opts = {}) {
   const ref = journeyRef ? journeyReference(card.style, markPal, card.accent) : null;
   // Ring colour studies, 19 Dec: only the mark's colours move.
   if (ref && card.style === 'colorful') {
-    const ringN = Number(PREVIEW.get('ring') || 0);
+    // His call, 19 Dec: the reference mark is what the card carries, so 15 is the
+    // default and `?ring=N` is only a preview override for the earlier studies.
+    const ringN = Number(PREVIEW.get('ring') || 15);
     if (ringN >= 1 && ringN <= 5) Object.assign(ref, ringStudy(card.accent, ringN));
     // 6 aurora, 7 silk, 8 threads: the published fills, drawn inside the mark.
     if (ringN >= 6 && ringN <= 15) { ref.fillEffect = ringN; ref.fillTime = 2.0; ref.fillTint = card.accent; if (ringN === 15) { ref.fillEffectCore = 15; ref.blushScale = 0.42; ref.fillBody = PANEL_TINT; ref.dottedAt = .305; ref.dotPoint = true; } }
