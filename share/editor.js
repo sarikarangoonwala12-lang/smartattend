@@ -32,9 +32,6 @@ const ICONS = {
   instagram: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="njIg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FEDA75"/><stop offset=".35" stop-color="#FA7E1E"/><stop offset=".62" stop-color="#D62976"/><stop offset=".85" stop-color="#962FBF"/><stop offset="1" stop-color="#4F5BD5"/></linearGradient></defs><g stroke="url(#njIg)" stroke-width="1.9" stroke-linecap="round"><rect x="3.1" y="3.1" width="17.8" height="17.8" rx="5.2"/><circle cx="12" cy="12" r="4.1"/></g><circle cx="17.3" cy="6.8" r="1.15" fill="url(#njIg)"/></svg>`,
 };
 
-// Which Suggest placement to show, read once at load: the app rewrites its own URL
-// during boot, so a paint-time read would come back empty.
-
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -279,6 +276,16 @@ export function openJourney({ state, subjects, today }) {
       </div>
     </div>
   </div>
+  <div class="nj-sug-wrap" data-sug-pop hidden>
+    <div class="nj-sug-scrim" data-sug-close></div>
+    <div class="nj-sug" role="group" aria-labelledby="nj-sug-title">
+      <div class="nj-sug-head">
+        <h3 id="nj-sug-title">Best settings for this card</h3>
+        <button type="button" class="nj-sug-x" data-sug-close aria-label="Close">${ICONS.close}</button>
+      </div>
+      <div class="nj-sug-list" data-sug-list></div>
+    </div>
+  </div>
   <div class="nj-actions">
     <div class="nj-toast" role="status" data-toast></div>
     <div class="nj-pills">
@@ -487,7 +494,6 @@ export function openJourney({ state, subjects, today }) {
     setText($('.nj-current'), name);
     renderRows();
     renderSelectors();
-    renderSuggestState();
     if (previews) paintPreviews({ motion, colour });
   }
 
@@ -593,59 +599,116 @@ export function openJourney({ state, subjects, today }) {
   dlg.addEventListener('scroll', replaceMenus, true);
   window.addEventListener('resize', replaceMenus);
 
+  dlg.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const pop = $('[data-sug-pop]');
+    if (pop && !pop.hidden) { e.preventDefault(); e.stopPropagation(); closeSuggest(); }
+  }, true);
+
   dlg.addEventListener('pointerdown', (e) => { if (e.target.closest(BLOOM_TARGET)) bloom(e); }, true);
 
   // ---- Suggest ---------------------------------------------------------------
-  // One tap sets the card's look to the combination that suits the template on screen:
-  // the release style, the surface its content reads best on, the app's own accent, the
-  // number that carries that template's story, and no message line on a data card.
-  // It remembers the settings it replaced, so one tap puts them all back.
-  const SUGGESTED = {
-    journey: { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'daysChanted' },
-    milestone: { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'lifetime' },
-    day: { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'dayGoal' },
-    practice: { style: 'colorful', background: 'solid', accent: 'theme', metric: 'recentDays' },
-    words: { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'lifetime' },
-    naam: { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'lifetime' },
-    chart: { style: 'colorful', background: 'solid', accent: 'theme', metric: 'rangeTotal' },
-    rhythm: { style: 'colorful', background: 'solid', accent: 'theme', metric: 'rangeAverage' },
-    year: { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'yearTotal' },
+  // One tap opens the three best looks for the template on screen, best first. Rank 1
+  // is the release look: Colorful on the surface that template's content reads best on,
+  // the app's own accent, and the number that carries its story. Ranks 2 and 3 change
+  // the colour direction and the surface, so the pick is a real choice, not a nudge.
+  // Applying a row is the only effect: the button always reads Suggest, and nothing
+  // holds a stale copy of settings to restore.
+  const SUGGEST_PLANS = {
+    journey: [
+      { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'daysChanted', note: 'Bold and bright' },
+      { style: 'duo', background: 'gradient', accent: 'peacock', metric: 'dailyAverage', note: 'Cool and calm' },
+      { style: 'colorful', background: 'solid', accent: 'gold', metric: 'bestDay', note: 'Warm and quiet' },
+    ],
+    milestone: [
+      { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'lifetime', note: 'Bold and bright' },
+      { style: 'duo', background: 'gradient', accent: 'peacock', metric: 'bestStreak', note: 'Cool and calm' },
+      { style: 'colorful', background: 'solid', accent: 'gold', metric: 'daysChanted', note: 'Warm and quiet' },
+    ],
+    day: [
+      { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'dayGoal', note: 'Bold and bright' },
+      { style: 'duo', background: 'gradient', accent: 'peacock', metric: 'dayCount', note: 'Cool and calm' },
+      { style: 'colorful', background: 'solid', accent: 'kumkum', metric: 'dayGoal', note: 'Warm and quiet' },
+    ],
+    practice: [
+      { style: 'colorful', background: 'solid', accent: 'theme', metric: 'recentDays', note: 'Bold and bright' },
+      { style: 'duo', background: 'gradient', accent: 'peacock', metric: 'currentStreak', note: 'Cool and calm' },
+      { style: 'colorful', background: 'gradient', accent: 'gold', metric: 'bestStreak', note: 'Warm and quiet' },
+    ],
+    words: [
+      { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'lifetime', note: 'Bold and bright' },
+      { style: 'duo', background: 'gradient', accent: 'peacock', metric: 'currentStreak', note: 'Cool and calm' },
+      { style: 'colorful', background: 'solid', accent: 'gold', metric: 'daysChanted', note: 'Warm and quiet' },
+    ],
+    naam: [
+      { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'lifetime', note: 'Bold and bright' },
+      { style: 'duo', background: 'gradient', accent: 'peacock', metric: 'daysChanted', note: 'Cool and calm' },
+      { style: 'colorful', background: 'solid', accent: 'gold', metric: 'dayCount', note: 'Warm and quiet' },
+    ],
+    chart: [
+      { style: 'colorful', background: 'solid', accent: 'theme', metric: 'rangeTotal', note: 'Bold and bright' },
+      { style: 'duo', background: 'gradient', accent: 'peacock', metric: 'rangeAverage', note: 'Cool and calm' },
+      { style: 'colorful', background: 'gradient', accent: 'gold', metric: 'rangeDays', note: 'Warm and quiet' },
+    ],
+    rhythm: [
+      { style: 'colorful', background: 'solid', accent: 'theme', metric: 'rangeAverage', note: 'Bold and bright' },
+      { style: 'duo', background: 'gradient', accent: 'peacock', metric: 'rangeTotal', note: 'Cool and calm' },
+      { style: 'colorful', background: 'gradient', accent: 'gold', metric: 'rangeDays', note: 'Warm and quiet' },
+    ],
+    year: [
+      { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'yearTotal', note: 'Bold and bright' },
+      { style: 'duo', background: 'gradient', accent: 'peacock', metric: 'yearDays', note: 'Cool and calm' },
+      { style: 'colorful', background: 'solid', accent: 'gold', metric: 'lifetime', note: 'Warm and quiet' },
+    ],
   };
-  const SUGGEST_FIELDS = () => JSON.stringify({
-    style: studio.style, background: studio.background, accent: studio.accent,
-    metric: studio.metrics[studio.kind], hidden: studio.hidden, subject: studio.subject,
-  });
-  let suggestUndo = null;
-  let suggestApplied = '';
-  function renderSuggestState() {
-    const live = suggestUndo && SUGGEST_FIELDS() === suggestApplied;
-    if (suggestUndo && !live) { suggestUndo = null; suggestApplied = ''; }
-    $$('[data-suggest-slot]').forEach((b) => {
-      b.dataset.command = live ? 'unsuggest' : 'suggest';
-      b.setAttribute('aria-label', live ? 'Undo the suggested settings' : 'Suggest the best settings for this card');
-      const label = b.querySelector('span');
-      if (label) label.textContent = live ? 'Undo' : 'Suggest';
-    });
+  const styleLabel = (id) => (STYLES.find(([s]) => s === id) || [id, id])[1];
+  const bgLabel = (id) => (BACKGROUNDS.find(([b]) => b === id) || [id, id])[1];
+
+  function suggestRows() {
+    const list = $('[data-sug-list]');
+    if (!list) return;
+    const plans = SUGGEST_PLANS[studio.kind] || [];
+    list.innerHTML = plans.map((p, i) => {
+      const now = studio.style === p.style && (studio.background || 'gradient') === p.background
+        && studio.accent === p.accent && studio.metrics[studio.kind] === p.metric;
+      return `<button type="button" class="nj-sug-row" data-sug-apply="${i}"${now ? ' aria-current="true"' : ''}>
+          <span class="nj-sug-rank">${i + 1}</span>
+          <span class="nj-sug-prev" style="background:${bgSwatch(p.background, paletteFor(p.style, accentHex(p.accent)))}"><i style="background:${accentHex(p.accent)}"></i></span>
+          <span class="nj-sug-copy">
+            <span class="nj-sug-title">${styleLabel(p.style)} · ${bgLabel(p.background)}</span>
+            <span class="nj-sug-sub">${METRIC_TITLES[p.metric]} · ${p.note}${now ? ' · on now' : ''}</span>
+          </span>
+        </button>`;
+    }).join('');
   }
-  function applySuggest() {
-    const before = JSON.parse(JSON.stringify(studio));
-    const plan = SUGGESTED[studio.kind] || {};
-    studio.style = plan.style || studio.style;
-    studio.background = plan.background || studio.background;
-    studio.accent = plan.accent || studio.accent;
-    if (plan.metric) studio.metrics[studio.kind] = plan.metric;
+  // Focus follows the input the panel was opened with: a keyboard open lands on row 1,
+  // which is where Enter goes next, and a tap moves nothing, so no ring is left sitting
+  // on a row or on the button afterwards.
+  let suggestKeyboard = false;
+  function openSuggest(fromKeyboard = false) {
+    const pop = $('[data-sug-pop]');
+    if (!pop) return;
+    suggestKeyboard = !!fromKeyboard;
+    suggestRows();
+    pop.hidden = false;
+    if (suggestKeyboard) { const first = $('[data-sug-apply]'); if (first) first.focus({ preventScroll: true }); }
+  }
+  function closeSuggest() {
+    const pop = $('[data-sug-pop]');
+    if (!pop || pop.hidden) return;
+    pop.hidden = true;
+    if (suggestKeyboard) { const b = $('[data-suggest-slot]'); if (b) b.focus({ preventScroll: true }); }
+    suggestKeyboard = false;
+  }
+  function applyPlan(i) {
+    const p = (SUGGEST_PLANS[studio.kind] || [])[i];
+    if (!p) return;
+    studio.style = p.style;
+    studio.background = p.background;
+    studio.accent = p.accent;
+    studio.metrics[studio.kind] = p.metric;
     studio.hidden = ['message'];
-    suggestUndo = before;
-    suggestApplied = SUGGEST_FIELDS();
-    refresh({ motion: true, colour: true });
-  }
-  function undoSuggest() {
-    if (!suggestUndo) return;
-    const before = suggestUndo;
-    suggestUndo = null;
-    suggestApplied = '';
-    Object.keys(studio).forEach((k) => { delete studio[k]; });
-    Object.assign(studio, before);
+    closeSuggest();
     refresh({ motion: true, colour: true });
   }
 
@@ -659,6 +722,9 @@ export function openJourney({ state, subjects, today }) {
   };
 
   dlg.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-sug-close]')) { closeSuggest(); return; }
+    const pick = e.target.closest('[data-sug-apply]');
+    if (pick) { applyPlan(Number(pick.dataset.sugApply)); return; }
     $$('.nj-metric').forEach((m) => { if (m.open && !m.contains(e.target)) m.open = false; });
     const menu = $('.nj-metric');
     const t = e.target.closest('button, .nj-slide');
@@ -679,8 +745,7 @@ export function openJourney({ state, subjects, today }) {
       refresh({ motion: true });
       return;
     }
-    if (t.dataset.command === 'suggest') { applySuggest(); return; }
-    if (t.dataset.command === 'unsuggest') { undoSuggest(); return; }
+    if (t.dataset.command === 'suggest') { openSuggest(e.detail === 0); return; }
     if (t.dataset.command === 'close') { dlg.close(); return; }
     if (t.dataset.command === 'next-quote') { studio.quote = (studio.quote + 1 + Math.floor(Math.random() * (QUOTES.length - 1))) % QUOTES.length;
       if (studio.kind === 'words') delete studio.metrics.words;
