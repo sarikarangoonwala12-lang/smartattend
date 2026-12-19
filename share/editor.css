@@ -34,7 +34,7 @@
 /* The scroll area ends where the action bar starts. The bar itself is untouched -
    same row, same size, same padding - but no row of controls can slide underneath
    its pills and have its tap swallowed. */
-.nj-body { grid-area: 2 / 1 / 3; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.nj-body { grid-area: 2 / 1 / 4; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .nj-stage { position: sticky; top: 0; z-index: 3; padding: 4px 0 10px; background: linear-gradient(var(--nj-bg) 78%, rgba(11, 11, 15, 0)); }
 
 .nj-carousel {
@@ -77,7 +77,9 @@
 
 .nj-scroll {
   min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  padding-bottom: 14px;
+  /* the footer bar floats over the list now, so the last row clears it instead of
+     ending underneath it */
+  padding-bottom: calc(var(--nj-footer-h, 72px) + 10px);
 }
 .nj-controls { display: grid; gap: 22px; padding: 6px 16px 4px; min-width: 0; }
 .nj-group, .nj-tiles, .nj-panel, .nj-rows, .nj-range { min-width: 0; }
@@ -172,11 +174,29 @@
 .nj-metric summary, .nj-date-pill { box-sizing: border-box; display: flex; align-items: center; width: fit-content; max-width: 100%; min-height: 32px; gap: 4px; margin-inline-start: auto; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.10); font-size: 14px; }
 .nj-metric summary { padding: 6px 0; background: none; font-size: 15px; }
 .nj-metric summary { list-style: none; cursor: pointer; }
+/* A pick hands focus back to the summary. The ring is for the keyboard only, so a tap
+   leaves the row at rest instead of parking a white box on it. */
+.nj-metric summary:focus { outline: none; }
+.nj-metric summary:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.55); outline-offset: 3px; border-radius: 8px; }
 .nj-metric summary::-webkit-details-marker { display: none; }
 .nj-metric summary > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.nj-metric-menu { position: absolute; z-index: 6; top: calc(100% + 4px); right: 0; width: max-content; min-width: 145px; max-width: min(230px, 80vw); padding: 4px; border-radius: 12px; background: #2d2d30; box-shadow: 0 6px 15px rgba(0,0,0,.4); }
+.nj-metric-menu { position: fixed; z-index: 60; top: 0; left: 0; width: max-content; min-width: 145px; max-width: calc(100vw - 24px); padding: 4px; border-radius: 12px; background: #2d2d30; box-shadow: 0 10px 24px rgba(0,0,0,.55); }
 .nj-setting .nj-metric-menu button { display: grid; grid-template-columns: 14px auto; gap: 7px; width: 100%; padding: 9px 10px; text-align: left; border: 0; background: none; color: #fff; }
 .nj-setting .nj-metric-menu button:focus-visible { background: rgba(255,255,255,.10); }
+/* The Subject picker: the same menu as Main Number, with the percentage on the right and
+   a short, ellipsised name so long subjects stay on one row. */
+.nj-subject-menu { min-width: 208px; max-width: min(300px, calc(100vw - 24px)); }
+
+.nj-setting .nj-subject-menu button { grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.nj-subject-menu em { font-style: normal; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
+.nj-subject-menu b { font-weight: 600; font-size: 12px; color: rgba(255,255,255,.55); font-variant-numeric: tabular-nums; }
+.nj-subject-menu button[aria-current="true"] em, .nj-subject-menu button[aria-current="true"] b { color: #fff; }
+/* His call, 19 Dec: a thin line between the options, the same hairline the sheet's rows
+   use, so each choice reads as its own row. The tick and the percentage stay put. */
+.nj-setting .nj-metric-menu button + button { border-top: 1px solid var(--nj-line); }
+/* Square options inside the rounded panel, so the divider runs straight instead of
+   hooking round the corner of each button. */
+.nj-setting .nj-metric-menu button { border-radius: 0; }
 .nj-date-pill { position: relative; white-space: nowrap; }
 .nj-date-pill:focus-within { outline: 2px solid rgba(255,255,255,.65); outline-offset: 2px; }
 .nj-setting .nj-date-pill input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
@@ -195,18 +215,34 @@
 .nj-seg button[aria-pressed="true"] { background: #fff; color: #111; }
 
 /* Overlay the existing scroll area so its real content can pass under the actions. */
-.nj-actions { grid-area: 3 / 1; position: relative; z-index: 4; pointer-events: none; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); background: transparent; border: 0; box-shadow: none; backdrop-filter: none; }
+.nj-actions {
+  grid-area: 3 / 1;
+  position: relative;
+  z-index: 4;
+  pointer-events: none;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  /* His call, 19 Dec: "footer bhi transperant nahi hai" - the bar is a transparent strip
+     of glass, so the cards keep passing underneath it instead of being cut off by an
+     opaque band. The blur is what keeps the pills and their labels readable over them. */
+  background: rgba(11, 11, 15, 0.22);
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(20px) saturate(1.25);
+  backdrop-filter: blur(20px) saturate(1.25);
+}
 .nj-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .nj-pills button { pointer-events: auto; touch-action: manipulation; display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; border-radius: 23px; border: 0; background: transparent; color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; min-width: 0; padding: 0 6px; }
-/* Frosted glass on Save and Share: a light tint with a real blur, a hairline highlight
-   along the top edge and a soft shadow underneath, so the pill reads as glass over the
-   sheet rather than as a flat dark chip. The Story pill stays solid white. */
-/* The footer glass exactly as it shipped in v190 (commit ba6c436): a 30% smoked fill
-   with a 12px blur over a transparent bar. Restored verbatim, no new treatment. */
+/* His call, 19 Dec: "Save and share button glassy affect.e nahi hai" - Save and Share
+   carry the same glass as the stats pill: a light translucent fill, a hairline border,
+   a real blur behind it, and a hair of light along the top edge. The Story pill stays
+   solid white, the one solid element in the reference. */
 .nj-pills button:not(.nj-primary) {
-  background: rgba(11, 11, 15, 0.30);
-  -webkit-backdrop-filter: blur(12px) saturate(1.15);
-  backdrop-filter: blur(12px) saturate(1.15);
+  background: rgba(255, 255, 255, 0.09);
+  border: 0.8px solid rgba(255, 255, 255, 0.26);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 6px rgba(0, 0, 0, 0.18);
 }
 .nj-pills button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nj-pills button svg { flex: 0 0 auto; }

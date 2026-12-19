@@ -1,6 +1,6 @@
 // Share Your Journey — the studio sheet.
 // Nine templates, three styles, eight accents, three sizes, per-card details.
-import { KINDS, KIND_METRICS, KIND_ELEMENTS, ELEMENT_TITLES, METRIC_TITLES, QUOTES, newStudio, snapshot } from './data.js';
+import { ALL_SUBJECTS, KINDS, KIND_METRICS, KIND_ELEMENTS, ELEMENT_TITLES, METRIC_TITLES, QUOTES, newStudio, snapshot } from './data.js';
 import { BACKGROUNDS, FORMATS, paintCard, exportCard } from './art.js';
 import { ACCENTS, accentHex, paletteFor, parseHex, toHex } from './palette.js';
 
@@ -17,6 +17,9 @@ const ICONS = {
   bestStreak: svg('<path d="M12 3c1 5 5 6 5 11a5 5 0 0 1-10 0c0-3 2-5 3-6 0 3 2 3 2 0z"/>', 19.5, 1.95),
   dailyAverage: svg('<path d="M4 4v16h16M8 16v-3m4 3V9m4 7V6"/>', 19.5, 1.95),
   number: svg('<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>', 19.5, 1.95),
+  // Subject carries its own line icon, a closed book with a spine, at the same weight
+  // and size as the hash the Main Number row uses, so the two rows stay in step.
+  subject: svg('<path d="M12 6.6C10.2 5.2 7.8 4.9 5 5.4v12c2.8-.5 5.2-.2 7 1.2 1.8-1.4 4.2-1.7 7-1.2v-12c-2.8-.5-5.2-.2-7 1.2Z"/><path d="M12 6.6v12"/>', 19.5, 1.95),
   words: svg('<path d="M4 6h13M4 12h16M4 18h9"/>', 19.5, 1.95),
   message: svg('<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-5 4z"/><path d="M8 8.5h8M8 11.5h5"/>', 19.5, 1.95),
   chevrons: svg('<path d="m7 10 5-5 5 5m-10 4 5 5 5-5"/>', 13),
@@ -104,6 +107,9 @@ function iconTile() {
 
 export function openJourney({ state, subjects, today }) {
   const studio = newStudio(today);
+  // A stored or older studio could still point at a template that is no longer in the
+  // sheet. It falls back to the first template instead of opening on an empty slot.
+  if (!KINDS.some(([id]) => id === studio.kind)) studio.kind = KINDS[0][0];
   // Private preview selector: ordinary app URLs keep the current Duo surface.
   const duoSurface = Number(new URLSearchParams(location.search).get('duoSurface'));
   studio.format = 'story';
@@ -223,11 +229,11 @@ export function openJourney({ state, subjects, today }) {
               </details>
             </div>
             <div class="nj-setting" data-subject-row hidden>
-              <label for="nj-subject">${ICONS.number} Subject</label>
-              <div class="nj-date-pill">
-                <select id="nj-subject" data-field="subject"></select>
-              </div>
-              <input id="nj-subject-name" type="text" maxlength="40" data-field="subject-name" placeholder="Or type any subject name">
+              <span id="nj-subject-label">${ICONS.subject} Subject</span>
+              <details class="nj-metric nj-subject">
+                <summary aria-labelledby="nj-subject-label nj-subject-value"><span id="nj-subject-value" data-subject-value></span>${ICONS.chevrons}</summary>
+                <div class="nj-metric-menu nj-subject-menu" role="group" aria-label="Subject choices" data-subject-menu></div>
+              </details>
             </div>
             <div class="nj-setting nj-words">
               <span>${ICONS.words} Words</span>
@@ -426,20 +432,25 @@ export function openJourney({ state, subjects, today }) {
     setText($('[data-metric-value]'), choices.find(([id]) => id === selected)?.[1] || defaultLabel);
     const menuHTML = choices.map(([id, label]) => `<button type="button" data-metric-option="${id}" ${id === selected ? 'aria-current="true"' : ''}><span aria-hidden="true">${id === selected ? '✓' : ''}</span>${esc(label)}</button>`).join('');
     if (menuHTML !== menuCache) { menuCache = menuHTML; $('[data-metric-menu]').innerHTML = menuHTML; }
-    // The Subject card can be about any subject: the picker lists them by attendance
-    // percentage, highest first, and the card follows the pick.
+    // The Subject card can be about any subject: the picker is the same control as Main
+    // Number, so the two read as one system. "All subjects" sits at the top as its own
+    // row, then every subject ranked by attendance percentage, highest first, with its
+    // percentage on the row. The card follows the pick.
     const subjRow = $('[data-subject-row]');
-    const subjSel = $('[data-field="subject"]');
-    if (subjRow && subjSel) {
+    const subjMenu = $('[data-subject-menu]');
+    if (subjRow && subjMenu) {
       const choices = kind === 'naam' ? (snapshot(state, subjects, studio, 'naam').subjects || []) : [];
       subjRow.hidden = !choices.length;
       if (choices.length) {
-        const html = choices.map((c) => `<option value="${esc(c.id)}">${esc(c.name)} · ${c.p}%</option>`).join('');
-        if (subjSel.innerHTML !== html) subjSel.innerHTML = html;
-        const want = choices.some((c) => c.id === studio.subject) ? studio.subject : choices[0].id;
-        if (subjSel.value !== want) subjSel.value = want;
-        const nameInput = $('[data-field="subject-name"]');
-        if (nameInput && nameInput.value !== (studio.subjectName || '')) nameInput.value = studio.subjectName || '';
+        const all = studio.subject === ALL_SUBJECTS;
+        const picked = all ? ALL_SUBJECTS : (choices.some((c) => c.id === studio.subject) ? studio.subject : choices[0].id);
+        const row = (id, name, pct) => `<button type="button" data-subject-option="${esc(id)}" ${id === picked ? 'aria-current="true"' : ''}><span aria-hidden="true">${id === picked ? '✓' : ''}</span><em>${esc(name)}</em><b>${pct == null ? '' : pct + '%'}</b></button>`;
+        const html = [row(ALL_SUBJECTS, 'All subjects', null)]
+          .concat(choices.map((c) => row(c.id, c.name, c.p)))
+          .join('');
+        if (subjMenu.innerHTML !== html) subjMenu.innerHTML = html;
+        const shown = picked === ALL_SUBJECTS ? 'All subjects' : (choices.find((c) => c.id === picked)?.name || 'All subjects');
+        setText($('[data-subject-value]'), shown);
       }
     }
     const until = studio.cards[kind].until;
@@ -519,18 +530,86 @@ export function openJourney({ state, subjects, today }) {
     ], { duration: 300, easing: 'cubic-bezier(.16,.68,.32,1)' });
     anim.finished.then(() => dot.remove()).catch(() => dot.remove());
   }
+  // Every selector in the sheet opens the same way: the menu is placed against the
+  // viewport, never against the row, so it cannot run off either edge, and it opens
+  // upwards over the card area when there is no room under its row. A long list scrolls
+  // inside itself instead of growing past the screen.
+  const MENU_MARGIN = 12;
+  function placeMenu(d) {
+    const m = d.querySelector('.nj-metric-menu');
+    if (!m) return;
+    if (!d.open) { m.removeAttribute('style'); return; }
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const r = d.getBoundingClientRect();
+    // measure at its natural size, off screen, before placing it
+    m.style.cssText = 'position:fixed;left:0;top:-9999px;right:auto;bottom:auto;visibility:hidden;max-height:none;overflow:visible;';
+    const w = Math.min(m.offsetWidth || 0, vw - MENU_MARGIN * 2);
+    m.style.width = w + 'px';
+    const h = m.offsetHeight || 0;
+    const bar = document.querySelector('.nj-actions');
+    const below = (bar ? bar.getBoundingClientRect().top : vh) - 8;
+    const spaceBelow = below - (r.bottom + 6);
+    const spaceAbove = r.top - 6 - MENU_MARGIN;
+    let top, cap;
+    if (h <= spaceBelow) { top = r.bottom + 6; cap = h; }
+    else if (h <= spaceAbove) { top = r.top - 6 - h; cap = h; }
+    else {
+      // no room on either side: take the roomier one and scroll inside the menu
+      const up = spaceAbove > spaceBelow;
+      cap = Math.max(120, Math.min(up ? spaceAbove : spaceBelow, vh - MENU_MARGIN * 2));
+      top = up ? Math.max(MENU_MARGIN, r.top - 6 - cap) : r.bottom + 6;
+    }
+    m.style.maxHeight = cap + 'px';
+    m.style.overflowY = h > cap ? 'auto' : 'visible';
+    m.style.overscrollBehavior = 'contain';
+    const left = Math.max(MENU_MARGIN, Math.min(r.right - w, vw - MENU_MARGIN - w));
+    m.style.left = left + 'px';
+    m.style.top = top + 'px';
+    m.style.visibility = '';
+  }
+  dlg.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (!d || d.tagName !== 'DETAILS') return;
+    placeMenu(d);
+  }, true);
+  // A menu is anchored to the viewport, so a scroll or a resize puts it back where it
+  // belongs instead of leaving it floating away from its row.
+  const replaceMenus = (e) => {
+    if (e && e.target && e.target.closest && e.target.closest('.nj-metric-menu')) return;
+    $$('.nj-metric').forEach((d) => { if (d.open) placeMenu(d); });
+  };
+  dlg.addEventListener('scroll', replaceMenus, true);
+  window.addEventListener('resize', replaceMenus);
+
   dlg.addEventListener('pointerdown', (e) => { if (e.target.closest(BLOOM_TARGET)) bloom(e); }, true);
 
+  // Closing a pick hands focus back to its summary so a keyboard user is not dropped at
+  // the top of the sheet. A tap does not take focus, so no ring is left sitting on the row.
+  const backToSummary = (details, e) => {
+    const sum = details && details.querySelector('summary');
+    if (!sum) return;
+    if (e && e.detail > 0) { sum.blur(); return; }
+    sum.focus({ preventScroll: true });
+  };
+
   dlg.addEventListener('click', async (e) => {
+    $$('.nj-metric').forEach((m) => { if (m.open && !m.contains(e.target)) m.open = false; });
     const menu = $('.nj-metric');
-    if (menu.open && !menu.contains(e.target)) menu.open = false;
     const t = e.target.closest('button, .nj-slide');
     if (!t) return;
+    if ('subjectOption' in t.dataset) {
+      const value = t.dataset.subjectOption;
+      studio.subject = value;
+      const subj = $('.nj-subject');
+      if (subj) { subj.open = false; backToSummary(subj, e); }
+      refresh({ motion: true });
+      return;
+    }
     if ('metricOption' in t.dataset) {
       const value = t.dataset.metricOption;
       studio.metrics[studio.kind] = value;
       menu.open = false;
-      menu.querySelector('summary').focus({ preventScroll: true });
+      backToSummary(menu, e);
       refresh({ motion: true });
       return;
     }
@@ -595,15 +674,9 @@ export function openJourney({ state, subjects, today }) {
       return;
     }
     if (el.dataset.field === 'until') { studio.cards[studio.kind].until = el.value || today; refresh({ motion: true }); return; }
-    if (el.dataset.field === 'subject') { studio.subject = el.value; refresh({ motion: true }); return; }
   });
 
   dlg.addEventListener('input', (e) => {
-    if (e.target.dataset.field === 'subject-name') {
-      studio.subjectName = e.target.value.slice(0, 40);
-      paintPreviews({ motion: true });
-      return;
-    }
     if (e.target.dataset.field === 'name') {
       studio.name = e.target.value.slice(0, 30);
       $('[data-name-count]').textContent = `${studio.name.length}/30`;

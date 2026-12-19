@@ -12,7 +12,6 @@ export const KINDS = [
   ['chart', 'Chart'],
   ['rhythm', 'Weekly Rhythm'],
   ['year', 'Year'],
-  ['recap', 'Semester Recap'],
 ];
 
 export const METRIC_TITLES = {
@@ -56,7 +55,6 @@ export const KIND_METRICS = {
   chart: ['rangeTotal', 'rangeAverage', 'rangeDays'],
   rhythm: ['rangeAverage', 'rangeTotal', 'rangeDays'],
   year: ['yearDays', 'yearTotal', 'lifetime'],
-  recap: ['overall', 'lifetime', 'bestStreak', 'daysChanted'],
 };
 
 // Toggleable details, per template. `message` is off by default and never on Square.
@@ -70,7 +68,6 @@ export const KIND_ELEMENTS = {
   chart: ['message', 'chip', 'date', 'dailyAverage', 'daysChanted', 'bestDay'],
   rhythm: ['message', 'chip', 'date', 'dailyAverage', 'daysChanted', 'bestDay'],
   year: ['message', 'chip', 'date', 'lifetime', 'bestStreak'],
-  recap: ['message', 'date', 'overall', 'lifetime', 'bestStreak', 'daysChanted'],
 };
 
 export const ELEMENT_TITLES = {
@@ -85,6 +82,9 @@ export const ELEMENT_TITLES = {
   bestDay: 'Best day',
   dayGoal: 'Target progress',
 };
+
+// The Subject picker's first row: the card then speaks for every subject together.
+export const ALL_SUBJECTS = '__all';
 
 export const RANGES = [
   ['7', 'Last 7 days'],
@@ -115,7 +115,6 @@ export const SUBLINES = [
 ];
 
 export const EYEBROWS = {
-  recap: 'Semester recap',
   journey: 'My attendance journey',
   milestone: 'An attendance milestone',
   day: "Today's classes",
@@ -282,8 +281,6 @@ export function snapshot(state, subs, studio, kind) {
   const todayRow = logged.get(until) || { a: 0, c: 0 };
   const dayIsToday = until === ymd(new Date());
   // semester name and academic year come from the app's own semester list and the record dates
-  const semName = (() => { try { const list = state.semesters || []; const s = list.find((x) => x.id === state.sem) || list[0]; return (s && s.name) || ''; } catch (e) { return ''; } })();
-  const yearLabel = (() => { const a = dailies[0] && dailies[0].date; if (!a) return ''; const y1 = String(a).slice(0, 4); const y2 = String(until).slice(0, 4); return y1 === y2 ? y1 : y1 + '-' + y2.slice(2); })();
 
   // the subject the reader shows up for: most classes attended
   const subjectRows = [...bySubject.entries()]
@@ -308,15 +305,15 @@ export function snapshot(state, subs, studio, kind) {
       return { id: s.id, name: s.name || '', p: row ? row.p : 0, a: row ? row.a : 0, c: row ? row.c : 0 };
     })
     .sort((a, b) => b.p - a.p || b.a - a.a || a.name.localeCompare(b.name));
-  // A name typed by hand wins for the title, so a subject the app does not hold yet can
-  // still be on the card. If the typed name is one of his subjects, that subject's own
-  // numbers are used rather than the picked one's.
-  const typedSubject = String(studio.subjectName || '').trim();
-  const typedMatch = typedSubject
-    ? subjectChoices.find((s) => s.name.toLowerCase() === typedSubject.toLowerCase())
-    : null;
-  const pickedSubject = typedMatch || subjectChoices.find((s) => s.id === studio.subject) || subjectChoices[0] || null;
-  const naamTitle = typedSubject || pickedSubject?.name || topSubject;
+  // "All subjects" is a real row in the picker, so the card can speak for every subject
+  // together. It then uses the overall percentage rather than one subject's.
+  const allSubjects = studio.subject === ALL_SUBJECTS;
+  const pickedSubject = allSubjects ? null : (subjectChoices.find((s) => s.id === studio.subject) || subjectChoices[0] || null);
+  const overallPct = lifetime.c ? Math.round((lifetime.a / lifetime.c) * 100) : null;
+  // With "All subjects" picked the card carries no subject name at all: no title, no
+  // pill, and the words "All subjects" never appear on a card. It is a card about the
+  // whole record, not a card labelled with a placeholder.
+  const naamTitle = allSubjects ? '' : (pickedSubject?.name || topSubject);
 
   const chartSeries = (() => {
     let ra = 0, rc = 0;
@@ -412,15 +409,15 @@ export function snapshot(state, subs, studio, kind) {
     if (kind === 'practice') return { type: 'pills', aspect: 5.5, maxH: 58, values: practice.map((d) => (d.c ? d.a / Math.max(1, d.c) : 0)) };
     if (kind === 'naam') {
       const sub = pickedSubject;
-      const subPct = sub ? sub.p : null;
+      const subPct = sub ? sub.p : (allSubjects ? overallPct : null);
       return {
         type: 'ring',
         aspect: 1,
         maxH: 168,
         // The ring lights to the percentage the card shows: at 86 the arc is 86% of the
-        // circle and the remaining 14% stays unlit. Below the target it reads as a warning.
+        // circle and the remaining 14% stays unlit. It is drawn in the card's own accent,
+        // never a warning red.
         progress: subPct != null ? Math.min(1, subPct / 100) : 1,
-        warn: subPct != null && target != null && subPct < target,
         centre: { value: subPct != null ? subPct + '%' : '—' },
       };
     }
@@ -431,7 +428,6 @@ export function snapshot(state, subs, studio, kind) {
       recent: practice.map((d) => (d.c ? d.a / Math.max(1, d.c) : 0)),
       dates: practice.map((d) => d.date) };
     if (kind === 'year') return { type: 'strands', aspect: 1.65, maxH: 190, months: months.map((m) => ({ label: m.label, value: m.a })) };
-    if (kind === 'recap') return lifetime.c ? { type: 'ring', aspect: 1, maxH: studio.format === 'story' ? 250 : 180, progress: Math.min(1, lifetime.a / lifetime.c), centre: null, bold: true } : null;
     return null;
   })();
 
@@ -455,10 +451,10 @@ export function snapshot(state, subs, studio, kind) {
     message: message ? { headline: message[0], subline: message[1] } : null,
     stats,
     subjects: subjectChoices,
-    subject: pickedSubject ? pickedSubject.id : '',
+    subject: pickedSubject ? pickedSubject.id : (allSubjects ? ALL_SUBJECTS : ''),
     // the naam card prints the subject large as its tablet, so the chip would repeat it
-    chip: show('chip') && topSubject && kind !== 'recap' && !(kind === 'naam' && !studio.metrics.naam) ? (kind === 'naam' ? naamTitle : topSubject) : null,
-    tablet: kind === 'recap' ? (semName ? semName + (yearLabel ? ' · ' + yearLabel : '') : null) : (studio.metrics.naam && kind === 'naam' ? null : (kind === 'naam' ? naamTitle : topSubject)),
+    chip: !allSubjects && show('chip') && topSubject && !(kind === 'naam' && !studio.metrics.naam) ? (kind === 'naam' ? naamTitle : topSubject) : null,
+    tablet: allSubjects ? null : (studio.metrics.naam && kind === 'naam' ? null : (kind === 'naam' ? naamTitle : topSubject)),
     quote: kind === 'words' && !studio.metrics.words ? { text: QUOTES[studio.quote % QUOTES.length] } : null,
     // The Subject card's pill carries the attended and conducted counts, so the line under
     // the subject name would only repeat it.
