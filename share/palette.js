@@ -241,6 +241,38 @@ export function paletteFor(style, accent, opts = {}) {
   };
 }
 
+// ---------------------------------------------------------------- Dec 16 surface
+// His call, 19 Dec: "Colours, gradients etc old version se copy karlo..same to same..
+// just ring same rakhna". This is the Colorful palette exactly as it stood in the last
+// 16 December build (e6c3239), copied character for character from that file, so the
+// card's surface is the one he is comparing against and not a re-derivation of it.
+// The ring is not built from this palette: journeyReference derives the disc, rays and
+// dot from the accent's own scale, so the mark is untouched by the swap.
+// One value for the card's two glass surfaces: the stats pill and the body of the ring
+// mark are the same material, so they carry the same colour.
+export const PANEL_TINT = 'rgba(0,0,0,0.16)';
+
+export function legacyColorfulPalette(accent) {
+  const hex = accent || APP_THEME_ACCENT;
+  const { s, v } = hexToHsv(hex);
+  const s0 = Math.max(0.55, s);
+  const M = adjustColor(hex, { s: s0, v: Math.max(0.75, v) });
+  return {
+    base: adjustColor(M, { s: Math.min(1, 1.05 * s0), v: 0.13 }), isLight: false, grainOpacity: 0.11,
+    blobs: [
+      withAlpha(adjustColor(M, { v: 0.92 }), 0.95),
+      withAlpha(adjustColor(M, { hueShift: 0.075, sScale: 0.95, v: 0.9 }), 0.8),
+      withAlpha(adjustColor(M, { hueShift: -0.085, v: 0.78 }), 0.85),
+      withAlpha(adjustColor(M, { hueShift: 0.03, sScale: 0.55, v: 1 }), 0.55),
+    ],
+    ink: WHITE, inkSecondary: whiteA(0.74), inkTertiary: whiteA(0.5),
+    accent: adjustColor(M, { sScale: 0.45, v: 1 }), accentEnd: WHITE,
+    unlit: whiteA(0.16), panelFill: whiteA(0.09),
+    panelStroke: [whiteA(0.42), whiteA(0.06), whiteA(0.16)],
+    storyTop: adjustColor(M, { v: 0.42 }), storyBottom: adjustColor(M, { s: Math.min(1, 1.05 * s0), v: 0.13 }),
+  };
+}
+
 // The Journey card's structure, measured off the reference card and now shared by
 // every style and every accent. Duo on the app theme keeps the exact colours that
 // shipped; everything else takes the same relationships in its own light.
@@ -300,6 +332,30 @@ const GRADIENT_FAMILY = {
   teal: 'teal', cyan: 'teal', green: 'green', grass: 'green',
   indigo: 'indigo', violet: 'indigo', slate: 'indigo',
 };
+
+// Ring colour studies, 19 Dec: "Bs ring bohot white hai abhi..inta white nahi chahiye..
+// bs ring ka colour change karna hai". Each entry changes only the four colours the
+// mark is painted with: the disc field, the dotted arc, the rays and the centre dot.
+// Radius, stroke weight, glow shape and position are untouched, and the surface is the
+// 16 December one, unchanged.
+export function ringStudy(accent, n) {
+  const hue = hueFor(accent);
+  const l = (RADIX[hue] || RADIX.indigo).light;
+  const g = RADIX.slate.light;
+  switch (Number(n)) {
+    // 1. Lavender field: the disc takes the accent's own pale step instead of white.
+    case 1: return { discCore: l[4], dotted: withAlpha(l[6], 0.55), rays: l[5], dot: '#FFFFFF' };
+    // 2. Warm ivory: the disc leaves blue behind and goes warm, so it stops reading as
+    // white light and reads as paper instead.
+    case 2: return { discCore: '#F4EEE2', dotted: withAlpha('#D9CDB8', 0.50), rays: '#DCD3C4', dot: '#FFFFFF' };
+    // 3. Tinted linework: a light disc, but the dotted arc and rays take the accent.
+    case 3: return { discCore: l[3], dotted: withAlpha(l[7], 0.60), rays: l[7], dot: '#FFFFFF' };
+    // 4. Deep lens: a disc with real colour in it, the dot left as the one bright point.
+    case 4: return { discCore: l[6], dotted: withAlpha('#FFFFFF', 0.35), rays: l[7], dot: '#FFFFFF' };
+    // 5. Smoke: no colour at all, a neutral light grey that sits quietly on any accent.
+    default: return { discCore: g[4], dotted: withAlpha(g[7], 0.45), rays: g[6], dot: '#FFFFFF' };
+  }
+}
 
 export function journeyReference(style, pal, accent) {
   const hue = hueFor(accent);
@@ -383,6 +439,8 @@ export function journeyReference(style, pal, accent) {
         ? [mixHex('#FFFDF6', a[2], 0.18), mixHex('#FFFFFF', a[2], 0.13), mixHex('#FFFFFF', a[2], 0.09), withAlpha('#FFFFFF', 0.42), withAlpha('#FFFFFF', 0)]
         : [mixHex('#FFFFFF', a[2], 0.18), mixHex('#FFFFFF', a[2], 0.15), mixHex('#FFFFFF', a[2], 0.10), withAlpha('#FFFFFF', 0.42), withAlpha('#FFFFFF', 0)],
       discCarriesBlush: false,
+      // No disc field: the card shows through the mark, only the dot keeps its blush.
+      noField: true,
       // Light on the bright Colorful card, dark on the pale Duo card, with fixed alphas
       // because the ring sits on a gradient and not on a flat paper.
       rays: mixHex('#FFFDF6', a[2], 0.18),

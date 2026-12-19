@@ -166,7 +166,7 @@ export function badgeOptions({ lifetime, bestRun, target }) {
   if (a >= 50) list.push({ id: 'fifty', label: '50 Classes', desc: '50 classes attended' });
   if (a >= 100) list.push({ id: 'hundred', label: '100 Classes', desc: '100 classes attended' });
   if (a >= 200) list.push({ id: 'twohundred', label: '200 Classes', desc: '200 classes attended' });
-  if (bestRun >= 7) list.push({ id: 'consistent', label: 'Consistent', desc: '7 days in a row with classes' });
+  if (bestRun >= 7) list.push({ id: 'consistent', label: 'Consistent', desc: '7 classes in a row, none missed' });
   if (target != null && lifetime.c && (lifetime.a / lifetime.c) * 100 >= target) list.push({ id: 'champion', label: 'Champion', desc: target + '% target reached' });
   return list;
 }
@@ -214,10 +214,25 @@ export function snapshot(state, subs, studio, kind) {
   const current = sum(eligible);
   const lifetime = sum(dailies);
 
+  // His rule, 19 Dec: "countinues class attend hone chahiye, if ek Bhi class miss hua
+  // to streak end", and the stat is the longest run ever, not the current one. So the
+  // streak is counted class by class in date order: every attended class extends it,
+  // every missed class ends it, and a cancelled or holiday class is skipped without
+  // counting either way, because those never count as conducted anywhere else either.
+  const ordered = [...rows].sort((a, b) => (a.date === b.date
+    ? String(a.start || '').localeCompare(String(b.start || ''))
+    : a.date.localeCompare(b.date)));
   let run = 0, bestRun = 0, bestDay = 0, bestDayDate = null;
+  for (const r of ordered) {
+    if (r.status === 'present') {
+      run += 1;
+      if (run > bestRun) bestRun = run;
+    } else if (r.status === 'absent') {
+      run = 0;
+    }
+    // cancelled, holiday and anything unmarked leave the run alone
+  }
   for (const d of dailies) {
-    run = d.a === d.c ? run + 1 : 0;
-    if (run > bestRun) bestRun = run;
     if (d.a > bestDay) { bestDay = d.a; bestDayDate = d.date; }
   }
 
@@ -343,8 +358,8 @@ export function snapshot(state, subs, studio, kind) {
     bestDay: bestDayDate ? `on my best day, ${dateText(bestDayDate)}` : '',
     dayCount: dayIsToday ? 'today' : `on ${dateText(until)}`,
     dayGoal: target != null ? `of the ${target}% target${dayIsToday ? ' today' : ' on ' + dateText(until)}` : '',
-    currentStreak: `${unit(run, 'day', 'days')} in a row`,
-    bestStreak: `${unit(bestRun, 'day', 'days')} in a row, my longest streak`,
+    currentStreak: `${unit(run, 'class', 'classes')} in a row`,
+    bestStreak: `${unit(bestRun, 'class', 'classes')} in a row, my longest streak`,
     recentDays: `${unit(practice.filter((d) => d.a).length, 'day', 'days')} of classes in the last 4 weeks`,
     yearDays: `${unit(months.reduce((sum, m) => sum + m.days, 0), 'day', 'days')} of classes in the last 12 months`,
     yearTotal: 'in the last 12 months',
@@ -410,7 +425,11 @@ export function snapshot(state, subs, studio, kind) {
       };
     }
     if (kind === 'chart') return card.trend === 'total' ? { type: 'line', aspect: 2.1, maxH: 160, values: chartSeries } : { type: 'pills', aspect: 2.1, maxH: 160, values: chartSeries };
-    if (kind === 'rhythm') return { type: 'weekday', aspect: 2, maxH: 160, days: weekdays };
+    if (kind === 'rhythm') return { type: 'weekday', aspect: 2, maxH: 160, days: weekdays,
+      // the same 28 days the card is about, day by day, so alternative charts draw the
+      // real record and not a summary of it
+      recent: practice.map((d) => (d.c ? d.a / Math.max(1, d.c) : 0)),
+      dates: practice.map((d) => d.date) };
     if (kind === 'year') return { type: 'strands', aspect: 1.65, maxH: 190, months: months.map((m) => ({ label: m.label, value: m.a })) };
     if (kind === 'recap') return lifetime.c ? { type: 'ring', aspect: 1, maxH: studio.format === 'story' ? 250 : 180, progress: Math.min(1, lifetime.a / lifetime.c), centre: null, bold: true } : null;
     return null;
