@@ -23,12 +23,17 @@ const ICONS = {
   words: svg('<path d="M4 6h13M4 12h16M4 18h9"/>', 19.5, 1.95),
   message: svg('<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-5 4z"/><path d="M8 8.5h8M8 11.5h5"/>', 19.5, 1.95),
   chevrons: svg('<path d="m7 10 5-5 5 5m-10 4 5 5 5-5"/>', 13),
+  // The Suggest sparkle, one mark for all three placements so only the position differs.
+  sparkle: svg('<path d="M11 3.6l1.55 4.25L16.8 9.4l-4.25 1.55L11 15.2 9.45 10.95 5.2 9.4l4.25-1.55z"/><path d="M17.6 14.4l.75 2.05 2.05.75-2.05.75-.75 2.05-.75-2.05-2.05-.75 2.05-.75z"/>', 16, 1.7),
   date: svg('<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16"/>', 19.5, 1.95),
   close: svg('<path d="m6 6 12 12M18 6 6 18"/>', 19),
   save: svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>', 17),
   share: svg('<path d="M12 15V4m-4 4 4-4 4 4m-10 4v7h12v-7"/>', 17),
   instagram: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="njIg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FEDA75"/><stop offset=".35" stop-color="#FA7E1E"/><stop offset=".62" stop-color="#D62976"/><stop offset=".85" stop-color="#962FBF"/><stop offset="1" stop-color="#4F5BD5"/></linearGradient></defs><g stroke="url(#njIg)" stroke-width="1.9" stroke-linecap="round"><rect x="3.1" y="3.1" width="17.8" height="17.8" rx="5.2"/><circle cx="12" cy="12" r="4.1"/></g><circle cx="17.3" cy="6.8" r="1.15" fill="url(#njIg)"/></svg>`,
 };
+
+// Which Suggest placement to show, read once at load: the app rewrites its own URL
+// during boot, so a paint-time read would come back empty.
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -117,6 +122,7 @@ export function openJourney({ state, subjects, today }) {
   // custom accent: any hex the picker hands back, derived the same deterministic way
   const customHex = () => studio.customAccent || '#A7A0F5';
 
+  const hexAlpha = (hex, a) => { const h = String(hex).replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
   const normaliseHex = (v) => { const s = '#' + String(v || '').trim().replace(/^#/, ''); return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toUpperCase() : null; };
   const applyColour = (hex) => {
     studio.customAccent = hex;
@@ -196,6 +202,7 @@ export function openJourney({ state, subjects, today }) {
     </div>
     <div class="nj-scroll">
       <div class="nj-controls">
+        <button type="button" class="nj-suggest nj-suggest-wide" data-command="suggest" data-suggest-slot="1">${ICONS.sparkle}<span>Suggest</span></button>
         <section class="nj-group">
           <h3>Style</h3>
           <div class="nj-tiles nj-styles">
@@ -462,6 +469,10 @@ export function openJourney({ state, subjects, today }) {
   }
 
   function refresh({ previews = true, motion = false, colour = false } = {}) {
+    // The Suggest controls take their fill from the accent the card is using right now.
+    const accentNow = studio.accent === 'custom' ? customHex() : accentHex(studio.accent);
+    dlg.style.setProperty('--sa-accent', accentNow);
+    dlg.style.setProperty('--sa-accent-soft', hexAlpha(accentNow, 0.3));
     $$('[data-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === studio.style)));
     // Only Colorful chooses a background. Duo is fixed to the mesh surface and Mono to
     // the gradient, so the row is not shown for either of them.
@@ -476,6 +487,7 @@ export function openJourney({ state, subjects, today }) {
     setText($('.nj-current'), name);
     renderRows();
     renderSelectors();
+    renderSuggestState();
     if (previews) paintPreviews({ motion, colour });
   }
 
@@ -583,6 +595,60 @@ export function openJourney({ state, subjects, today }) {
 
   dlg.addEventListener('pointerdown', (e) => { if (e.target.closest(BLOOM_TARGET)) bloom(e); }, true);
 
+  // ---- Suggest ---------------------------------------------------------------
+  // One tap sets the card's look to the combination that suits the template on screen:
+  // the release style, the surface its content reads best on, the app's own accent, the
+  // number that carries that template's story, and no message line on a data card.
+  // It remembers the settings it replaced, so one tap puts them all back.
+  const SUGGESTED = {
+    journey: { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'daysChanted' },
+    milestone: { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'lifetime' },
+    day: { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'dayGoal' },
+    practice: { style: 'colorful', background: 'solid', accent: 'theme', metric: 'recentDays' },
+    words: { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'lifetime' },
+    naam: { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'lifetime' },
+    chart: { style: 'colorful', background: 'solid', accent: 'theme', metric: 'rangeTotal' },
+    rhythm: { style: 'colorful', background: 'solid', accent: 'theme', metric: 'rangeAverage' },
+    year: { style: 'colorful', background: 'gradient', accent: 'theme', metric: 'yearTotal' },
+  };
+  const SUGGEST_FIELDS = () => JSON.stringify({
+    style: studio.style, background: studio.background, accent: studio.accent,
+    metric: studio.metrics[studio.kind], hidden: studio.hidden, subject: studio.subject,
+  });
+  let suggestUndo = null;
+  let suggestApplied = '';
+  function renderSuggestState() {
+    const live = suggestUndo && SUGGEST_FIELDS() === suggestApplied;
+    if (suggestUndo && !live) { suggestUndo = null; suggestApplied = ''; }
+    $$('[data-suggest-slot]').forEach((b) => {
+      b.dataset.command = live ? 'unsuggest' : 'suggest';
+      b.setAttribute('aria-label', live ? 'Undo the suggested settings' : 'Suggest the best settings for this card');
+      const label = b.querySelector('span');
+      if (label) label.textContent = live ? 'Undo' : 'Suggest';
+    });
+  }
+  function applySuggest() {
+    const before = JSON.parse(JSON.stringify(studio));
+    const plan = SUGGESTED[studio.kind] || {};
+    studio.style = plan.style || studio.style;
+    studio.background = plan.background || studio.background;
+    studio.accent = plan.accent || studio.accent;
+    if (plan.metric) studio.metrics[studio.kind] = plan.metric;
+    studio.hidden = ['message'];
+    suggestUndo = before;
+    suggestApplied = SUGGEST_FIELDS();
+    refresh({ motion: true, colour: true });
+  }
+  function undoSuggest() {
+    if (!suggestUndo) return;
+    const before = suggestUndo;
+    suggestUndo = null;
+    suggestApplied = '';
+    Object.keys(studio).forEach((k) => { delete studio[k]; });
+    Object.assign(studio, before);
+    refresh({ motion: true, colour: true });
+  }
+
   // Closing a pick hands focus back to its summary so a keyboard user is not dropped at
   // the top of the sheet. A tap does not take focus, so no ring is left sitting on the row.
   const backToSummary = (details, e) => {
@@ -613,6 +679,8 @@ export function openJourney({ state, subjects, today }) {
       refresh({ motion: true });
       return;
     }
+    if (t.dataset.command === 'suggest') { applySuggest(); return; }
+    if (t.dataset.command === 'unsuggest') { undoSuggest(); return; }
     if (t.dataset.command === 'close') { dlg.close(); return; }
     if (t.dataset.command === 'next-quote') { studio.quote = (studio.quote + 1 + Math.floor(Math.random() * (QUOTES.length - 1))) % QUOTES.length;
       if (studio.kind === 'words') delete studio.metrics.words;
