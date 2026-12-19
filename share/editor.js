@@ -686,6 +686,7 @@ export function openJourney({ state, subjects, today }) {
     const menu = $('.nj-metric');
     const t = e.target.closest('button, .nj-slide');
     if (!t) return;
+    if (t.dataset.kind) { if (t.dataset.kind !== studio.kind) select(t.dataset.kind); return; }
     if ('subjectOption' in t.dataset) {
       const value = t.dataset.subjectOption;
       studio.subject = value;
@@ -752,7 +753,6 @@ export function openJourney({ state, subjects, today }) {
     }
     if (t.dataset.accent) { if (t.dataset.accent === 'custom') { const cd = $('[data-color-dialog]'); if (cd) { const hx = $('[data-color-hex]'); if (hx) hx.value = customHex(); $$('[data-swatch]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.swatch === customHex().toUpperCase()))); cd.hidden = false; } return; } if (studio.accent !== t.dataset.accent) { studio.accent = t.dataset.accent; refresh({ motion: true, colour: true }); } return; }
     if (t.dataset.trend) { studio.cards[studio.kind].trend = t.dataset.trend; refresh({ motion: true }); return; }
-    if (t.dataset.kind) { select(t.dataset.kind, { scroll: false }); return; }
   });
 
   dlg.addEventListener('change', (e) => {
@@ -781,16 +781,32 @@ export function openJourney({ state, subjects, today }) {
     $('.nj-metric summary').focus();
   });
 
+  // A touch swipe never reaches us as a pointerup: the browser hands the gesture to the
+  // carousel's own scrolling and cancels the pointer, which is why swiping used to move
+  // the cards while the selected card, the name, the dot and every control stayed on
+  // Journey. Selection follows the scroll instead. Whichever card settles nearest the
+  // centre becomes the selected card, and the settings below repoint at it.
   const carousel = $('.nj-carousel');
-  let startX = 0;
-  carousel.addEventListener('pointerdown', (e) => { startX = e.clientX; });
-  carousel.addEventListener('pointerup', (e) => {
-    const dx = e.clientX - startX;
-    if (Math.abs(dx) < 30) return;
-    const i = KINDS.findIndex(([id]) => id === studio.kind);
-    const next = Math.min(KINDS.length - 1, Math.max(0, i + (dx < 0 ? 1 : -1)));
-    select(KINDS[next][0]);
-  });
+  let settleTimer = 0;
+  const centredKind = () => {
+    const box = carousel.getBoundingClientRect();
+    const mid = box.left + box.width / 2;
+    let best = null;
+    let bestD = Infinity;
+    $$('.nj-slide').forEach((b) => {
+      const r = b.getBoundingClientRect();
+      const d = Math.abs(r.left + r.width / 2 - mid);
+      if (d < bestD) { bestD = d; best = b.dataset.kind; }
+    });
+    return best;
+  };
+  carousel.addEventListener('scroll', () => {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      const kind = centredKind();
+      if (kind && kind !== studio.kind) select(kind, { scroll: false });
+    }, 130);
+  }, { passive: true });
   carousel.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     const i = KINDS.findIndex(([id]) => id === studio.kind);
@@ -800,6 +816,7 @@ export function openJourney({ state, subjects, today }) {
 
   dlg.addEventListener('close', () => {
     stopSpring();
+    clearTimeout(settleTimer);
     cancelAnimationFrame(previewQueue);
     reducedMotion.removeEventListener('change', onMotionPreference);
     dlg.remove();
